@@ -1,14 +1,15 @@
 import {
   computeTargets,
   KCAL_TOLERANCE,
+  PROTEIN_TOLERANCE_G,
   solveAllTiers,
   type Goal,
   type Profile,
   type Tier,
 } from "@nutrifree/engine";
 import { describe, expect, it } from "vitest";
-import { ALL_RECIPES, recipesForRegion, REGIONS } from "./index.js";
-import { nutritionFor, searchFoods, SEED_FOODS } from "./foods.js";
+import { ALL_RECIPES, recipesForRegion, REGIONS } from "./index";
+import { nutritionFor, searchFoods, SEED_FOODS } from "./foods";
 
 const REGION_CODES = Object.keys(REGIONS);
 const TIERS: Tier[] = ["economic", "medium", "premium"];
@@ -141,6 +142,46 @@ describe("the real pool solves real targets", () => {
       );
       // It must fit what the user said they can actually spend.
       expect(budgeted.economic.withinStatedBudget).toBe(true);
+    });
+
+    it(`${code}: never trades protein away to save money`, () => {
+      const region = REGIONS[code];
+      if (!region) throw new Error(`missing region ${code}`);
+      const pool = recipesForRegion(code);
+      // A high protein target the cheap pool cannot reach: this is where cost
+      // trimming used to strip protein, because the "stay in the window" guard
+      // does nothing once the window is already out of reach.
+      const targets = computeTargets({
+        heightCm: 174,
+        weightKg: 86,
+        age: 32,
+        sex: "male",
+        activity: "moderate",
+        goal: "lose",
+      });
+      const shared = { pool, targets, region: code, seed: "protein" } as const;
+
+      const blind = solveAllTiers(shared);
+      const budgeted = solveAllTiers({
+        ...shared,
+        dailyBudget: region.defaultDailyBudget,
+      });
+
+      for (const tier of TIERS) {
+        const withBudget = budgeted[tier].totals.proteinG;
+        const without = blind[tier].totals.proteinG;
+        // Knowing the budget may change which dishes are chosen, and trading
+        // 175 g for 169 g against a 172 g target is a fine way to save money.
+        // What it must never do is make the protein fit worse.
+        const allowedGap = Math.max(
+          PROTEIN_TOLERANCE_G,
+          Math.abs(without - targets.proteinG),
+        );
+        expect(
+          Math.abs(withBudget - targets.proteinG),
+          `${code}/${tier}: ${withBudget} g with a budget vs ${without} g without, target ${targets.proteinG} g`,
+        ).toBeLessThanOrEqual(allowedGap);
+      }
     });
 
     it(`${code}: keeps the three tiers distinct once a budget is known`, () => {

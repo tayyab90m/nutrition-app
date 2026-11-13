@@ -1,6 +1,6 @@
-import { ACTIVITY_MULTIPLIERS, tdee } from "./activity.js";
-import { bmi, healthyWeightRangeKg, restingEnergy } from "./body.js";
-import type { Goal, Macros, Profile, Sex, Targets } from "./types.js";
+import { ACTIVITY_MULTIPLIERS, tdee } from "./activity";
+import { bmi, healthyWeightRangeKg, restingEnergy } from "./body";
+import type { Goal, Macros, Profile, Sex, Targets } from "./types";
 
 /** Calorie floors from CLAUDE.md. Never prescribe below these. */
 export const KCAL_FLOOR: Record<Sex, number> = { female: 1200, male: 1500 };

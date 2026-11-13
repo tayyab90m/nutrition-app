@@ -1,4 +1,4 @@
-import { buildRecipes, type RecipeSpec } from "./build.js";
+import { buildRecipes, type RecipeSpec } from "./build";
 
 /**
  * Pakistan pool. Costs are per serving in PKR, taken from typical 2026 retail

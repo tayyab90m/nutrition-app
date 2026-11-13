@@ -7,9 +7,9 @@ import {
   leanMassKg,
   mifflinStJeor,
   restingEnergy,
-} from "./body.js";
-import { ACTIVITY_MULTIPLIERS, tdee } from "./activity.js";
-import type { Profile } from "./types.js";
+} from "./body";
+import { ACTIVITY_MULTIPLIERS, tdee } from "./activity";
+import type { Profile } from "./types";
 
 describe("mifflinStJeor", () => {
   it("matches the hand-computed value for a 30y male, 78 kg, 172 cm", () => {

@@ -88,6 +88,15 @@ Fibre 14 g / 1,000 kcal; water 35 ml/kg; sodium ≤ 2,300 mg. Weekly check: if 7
 
 Recipes carry cost per serving by region, cuisine tag, dietary flags. LLM only phrases the plan and explains swaps.
 
+**Rules the solver learned the hard way** (each one was a bug first):
+
+- *Main meals come from the tier's own dishes.* Left to scoring alone, a low protein target makes the cheapest dishes win in all three tiers and medium comes out identical to economic. Breakfast and snacks may still come from any tier at or below.
+- *Economic and medium budgets are ceilings; premium is a floor.* Premium is "≥150% of stated spend" — capping it at 150% means it can never buy premium ingredients.
+- *Cost is compared on the assembled day, never per serving.* A dish that is cheap per portion but needs 2.25 of them is not cheap.
+- *Saving money must never cost protein the day already had.* The "stay inside the protein window" guard does nothing once the window is out of reach, and without this rule the economic tier quietly becomes the cheapest pile of carbohydrate.
+- *Protein is fitted symmetrically.* Closing only the under-target side overshoots instead.
+- *When a target cannot be met, say so.* The plan reports `withinStatedBudget`, `withinKcalTolerance` and `withinProteinTolerance`, and the UI prints the shortfall rather than hiding it behind cheaper food.
+
 ## 6. Goal guidelines (content to ship)
 
 **Gain:** 10–15% surplus, 0.25–0.5 kg/week; protein 1.6–2.0 g/kg over 4–5 eatings; calorie-dense whole foods; liquid calories; resistance training 3–4×/week with progressive overload; 7–9 h sleep; weekly averages; +150–200 kcal if no gain in 2 weeks; mistakes: skipping breakfast, junk, cardio-heavy, quitting week 3.
@@ -144,7 +153,9 @@ Other features: water tracker + push reminders; optional fasting timer; grocery 
 
 Why not Supabase/Firebase only: the solver, ingestion and LLM orchestration need real server code and background jobs. Supabase as Postgres host is fine.
 
-Monorepo (Turborepo + pnpm): `apps/web`, `apps/api`, `packages/engine`, `packages/ui`, `packages/db`, `packages/i18n`.
+Monorepo (Turborepo + pnpm): `apps/web`, `apps/api`, `packages/engine`, `packages/data`, `packages/ui`, `packages/db`, `packages/i18n`.
+
+`packages/data` holds seed content with no I/O — regional recipe pools, region and currency definitions, and a per-100 g food table. It exists so `packages/engine` can stay pure math: the solver takes a pool as an argument and never reaches for data itself. Each part of it is retired as the real database and importers land.
 
 ## 10. Global food database
 
@@ -199,12 +210,16 @@ Funding without breaking "free": donations / Open Collective, grants, supporter 
 **Phase 1 done when:** a new user in Pakistan or the UK installs from the URL, finishes onboarding in < 3 min, gets three full-day plans in local currency, reads their guide, logs a meal by barcode — offline-capable after first load, Lighthouse PWA 100.
 
 **First week:**
-1. `pnpm dlx create-turbo@latest`; add `apps/web`, `apps/api`, `packages/engine`, `packages/db`.
-2. `packages/engine`: BMR, TDEE, goal adjustment, macro split; 10 hand-computed test cases.
+1. ~~`pnpm dlx create-turbo@latest`; add `apps/web`, `apps/api`, `packages/engine`, `packages/db`.~~ Done, web-first: `apps/web`, `packages/engine`, `packages/data`.
+2. ~~`packages/engine`: BMR, TDEE, goal adjustment, macro split; 10 hand-computed test cases.~~ Done — plus safety rails, weekly adaptation, the tier solver and the guides, 60 tests.
 3. Prisma schema: users, profiles, targets, foods, food_nutrients, food_portions; Docker Postgres + Redis.
 4. Import script: USDA Foundation + SR Legacy; Open Food Facts Parquet for 2 countries.
-5. PWA shell: manifest, Serwist SW, install prompt, offline page; deploy Vercel + Fly.io.
-6. Chat component: message list, chip row, three card types (slider, choice, plan).
+5. ~~PWA shell: manifest, Serwist SW, install prompt, offline page~~ done; deploy Vercel + Fly.io still to do.
+6. ~~Chat component: message list, chip row, three card types (slider, choice, plan).~~ Done — scripted state machine, transcript, chips/cards/slider/multi controls.
+
+**Where the MVP stands.** The whole phase-1 journey runs client-side: onboarding → targets → three tiered plans for PK and GB → shopping list → guides → text logging → weigh-in, offline after first load. Since `packages/engine` is shared, adding `apps/api` moves the same calls server-side rather than rewriting them.
+
+Still open before "Phase 1 done": the real food database (USDA + Open Food Facts), barcode logging, deployment and a Lighthouse CI run, then 50 beta users finishing onboarding in under 3 minutes.
 
 ## 14. Risks & compliance
 

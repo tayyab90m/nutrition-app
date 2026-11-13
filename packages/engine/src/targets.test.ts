@@ -5,8 +5,8 @@ import {
   kcalOfMacros,
   KCAL_FLOOR,
   proteinReferenceWeightKg,
-} from "./targets.js";
-import type { Profile } from "./types.js";
+} from "./targets";
+import type { Profile } from "./types";
 
 const male30: Profile = {
   heightCm: 172,

@@ -1,4 +1,4 @@
-import type { BmiClass, Profile, Sex } from "./types.js";
+import type { BmiClass, Profile, Sex } from "./types";
 
 /** Mifflin-St Jeor: BMR = 10·w + 6.25·h − 5·age + s (s = +5 male / −161 female). */
 export function mifflinStJeor(input: {

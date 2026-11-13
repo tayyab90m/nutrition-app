@@ -1,12 +1,12 @@
 import type { Recipe } from "@nutrifree/engine";
-import { GB_RECIPES } from "./gb.js";
-import { PK_RECIPES } from "./pk.js";
+import { GB_RECIPES } from "./gb";
+import { PK_RECIPES } from "./pk";
 
-export * from "./build.js";
-export * from "./regions.js";
-export * from "./foods.js";
-export { PK_RECIPES } from "./pk.js";
-export { GB_RECIPES } from "./gb.js";
+export * from "./build";
+export * from "./regions";
+export * from "./foods";
+export { PK_RECIPES } from "./pk";
+export { GB_RECIPES } from "./gb";
 
 /** Every seeded recipe, across every launch region. */
 export const ALL_RECIPES: Recipe[] = [...PK_RECIPES, ...GB_RECIPES];

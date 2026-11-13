@@ -7,9 +7,9 @@ import {
   solveAllTiers,
   solveDayPlan,
   swapMeal,
-} from "./solver.js";
-import type { Recipe } from "./recipes.js";
-import type { MealSlot, Tier } from "./types.js";
+} from "./solver";
+import type { Recipe } from "./recipes";
+import type { MealSlot, Tier } from "./types";
 
 /**
  * A synthetic pool. The engine stays I/O-free, so these fixtures stand in for

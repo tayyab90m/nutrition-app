@@ -4,8 +4,8 @@ import {
   tierRank,
   type Aisle,
   type Recipe,
-} from "./recipes.js";
-import type { DietaryRules, MealSlot, Targets, Tier } from "./types.js";
+} from "./recipes";
+import type { DietaryRules, MealSlot, Targets, Tier } from "./types";
 
 /** Share of daily calories per slot. Sums to 1. */
 export const SLOT_SHARE: Record<MealSlot, number> = {
@@ -436,6 +436,10 @@ function reduceCost(
 
       if (!trial.withinKcalTolerance) continue;
       if (plan.withinProteinTolerance && !trial.withinProteinTolerance) continue;
+      // Saving money must never cost protein the day already had. Without this
+      // the economic tier quietly becomes the cheapest pile of carbohydrate
+      // whenever the protein target is out of reach for the pool.
+      if (trial.totals.proteinG < plan.totals.proteinG) continue;
       if (trial.dailyCost < best.dailyCost) best = trial;
     }
   }

@@ -1,5 +1,5 @@
-import { bmi } from "./body.js";
-import type { Profile } from "./types.js";
+import { bmi } from "./body";
+import type { Profile } from "./types";
 
 export type SafetyReasonCode =
   | "under-18"

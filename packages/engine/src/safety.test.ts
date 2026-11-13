@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assessSafety } from "./safety.js";
-import type { Profile } from "./types.js";
+import { assessSafety } from "./safety";
+import type { Profile } from "./types";
 
 const adult: Profile = {
   heightCm: 170,

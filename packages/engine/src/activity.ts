@@ -1,4 +1,4 @@
-import type { ActivityLevel } from "./types.js";
+import type { ActivityLevel } from "./types";
 
 /** PLAN.md §5: TDEE = BMR × activity multiplier. */
 export const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {

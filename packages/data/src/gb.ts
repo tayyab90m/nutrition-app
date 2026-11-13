@@ -1,4 +1,4 @@
-import { buildRecipes, type RecipeSpec } from "./build.js";
+import { buildRecipes, type RecipeSpec } from "./build";
 
 /** United Kingdom pool. Costs are per serving in GBP, supermarket own-brand. */
 const specs: RecipeSpec[] = [

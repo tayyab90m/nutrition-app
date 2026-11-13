@@ -1,0 +1,255 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { AnswerValue, StepInput } from "@/lib/onboarding";
+import { Button, Chip } from "./ui";
+
+/**
+ * The input for one onboarding question. Keyboard is always available and
+ * every control is at least 44px tall (PLAN.md §7, WCAG 2.2 AA target size).
+ */
+export function StepControl({
+  input,
+  initial,
+  submitLabel = "Next",
+  onSubmit,
+}: {
+  input: StepInput;
+  initial?: AnswerValue;
+  submitLabel?: string;
+  onSubmit: (value: AnswerValue) => void;
+}) {
+  switch (input.kind) {
+    case "text":
+      return (
+        <TextControl
+          input={input}
+          initial={typeof initial === "string" ? initial : ""}
+          onSubmit={onSubmit}
+        />
+      );
+    case "chips":
+      return (
+        <div className="flex flex-wrap gap-2">
+          {input.options.map((option) => (
+            <div key={option.value} className="flex flex-col">
+              <Chip
+                selected={initial === option.value}
+                onClick={() => onSubmit(option.value)}
+              >
+                {option.label}
+              </Chip>
+              {option.hint ? (
+                <span className="mt-1 max-w-44 px-1 text-xs text-ink-faint">
+                  {option.hint}
+                </span>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      );
+    case "cards":
+      return (
+        <div className="grid gap-2">
+          {input.options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onSubmit(option.value)}
+              className={`rounded-2xl border p-4 text-left transition ${
+                initial === option.value
+                  ? "border-brand bg-brand-soft"
+                  : "border-border bg-surface hover:border-ink-faint"
+              }`}
+            >
+              <span className="block font-semibold">{option.label}</span>
+              {option.hint ? (
+                <span className="mt-0.5 block text-sm text-ink-soft">
+                  {option.hint}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      );
+    case "multi":
+      return (
+        <MultiControl
+          input={input}
+          initial={Array.isArray(initial) ? initial : []}
+          onSubmit={onSubmit}
+        />
+      );
+    case "slider":
+      return (
+        <SliderControl
+          input={input}
+          initial={typeof initial === "number" ? initial : input.initial}
+          submitLabel={submitLabel}
+          onSubmit={onSubmit}
+        />
+      );
+  }
+}
+
+function TextControl({
+  input,
+  initial,
+  onSubmit,
+}: {
+  input: Extract<StepInput, { kind: "text" }>;
+  initial: string;
+  onSubmit: (value: AnswerValue) => void;
+}) {
+  const [value, setValue] = useState(initial);
+
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(value.trim() ? value.trim() : null);
+      }}
+    >
+      <input
+        autoFocus
+        value={value}
+        maxLength={input.maxLength}
+        placeholder={input.placeholder}
+        onChange={(event) => setValue(event.target.value)}
+        className="min-h-11 flex-1 rounded-xl border border-border bg-surface px-3 text-base outline-none placeholder:text-ink-faint focus:border-brand"
+        aria-label={input.placeholder}
+      />
+      <Button type="submit">Next</Button>
+    </form>
+  );
+}
+
+function MultiControl({
+  input,
+  initial,
+  onSubmit,
+}: {
+  input: Extract<StepInput, { kind: "multi" }>;
+  initial: string[];
+  onSubmit: (value: AnswerValue) => void;
+}) {
+  const [picked, setPicked] = useState<string[]>(initial);
+
+  const toggle = (value: string) =>
+    setPicked((current) =>
+      current.includes(value)
+        ? current.filter((v) => v !== value)
+        : [...current, value],
+    );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {input.options.map((option) => (
+          <Chip
+            key={option.value}
+            selected={picked.includes(option.value)}
+            onClick={() => toggle(option.value)}
+          >
+            {option.label}
+          </Chip>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Button onClick={() => onSubmit(picked)} full>
+          {picked.length > 0 ? `Continue with ${picked.length}` : "Continue"}
+        </Button>
+        <Button variant="secondary" onClick={() => onSubmit([])}>
+          {input.noneLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function SliderControl({
+  input,
+  initial,
+  submitLabel,
+  onSubmit,
+}: {
+  input: Extract<StepInput, { kind: "slider" }>;
+  initial: number;
+  submitLabel: string;
+  onSubmit: (value: AnswerValue) => void;
+}) {
+  const [value, setValue] = useState(initial);
+
+  // A new question of the same kind must reset to its own default.
+  useEffect(() => setValue(initial), [initial]);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-baseline justify-between">
+        <output className="text-3xl font-semibold tabular-nums" htmlFor="step-slider">
+          {value}
+          <span className="ml-1 text-base font-medium text-ink-soft">
+            {input.suffix}
+          </span>
+        </output>
+        <div className="flex gap-1">
+          <StepButton
+            label={`Down one ${input.suffix}`}
+            onClick={() => setValue((v) => Math.max(input.min, v - input.step))}
+          >
+            −
+          </StepButton>
+          <StepButton
+            label={`Up one ${input.suffix}`}
+            onClick={() => setValue((v) => Math.min(input.max, v + input.step))}
+          >
+            +
+          </StepButton>
+        </div>
+      </div>
+      <input
+        id="step-slider"
+        type="range"
+        min={input.min}
+        max={input.max}
+        step={input.step}
+        value={value}
+        onChange={(event) => setValue(Number(event.target.value))}
+        aria-valuetext={`${value} ${input.suffix}`}
+      />
+      <div className="flex justify-between text-xs text-ink-faint">
+        <span>
+          {input.min} {input.suffix}
+        </span>
+        <span>
+          {input.max} {input.suffix}
+        </span>
+      </div>
+      <Button onClick={() => onSubmit(value)} full>
+        {submitLabel}
+      </Button>
+    </div>
+  );
+}
+
+function StepButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="size-11 rounded-full border border-border bg-surface text-lg font-semibold text-ink-soft hover:border-ink-faint"
+    >
+      {children}
+    </button>
+  );
+}

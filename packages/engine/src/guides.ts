@@ -1,4 +1,4 @@
-import type { Goal } from "./types.js";
+import type { Goal } from "./types";
 
 export interface GuideSection {
   heading: string;

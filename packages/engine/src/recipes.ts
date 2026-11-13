@@ -1,4 +1,4 @@
-import type { DietaryRules, MealSlot, Tier } from "./types.js";
+import type { DietaryRules, MealSlot, Tier } from "./types";
 
 export type Aisle =
   | "produce"

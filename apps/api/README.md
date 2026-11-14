@@ -144,8 +144,9 @@ are about the process, not the API contract.
 | `POST` | `/v1/plans/generate` | `?tier=` for one, omit for all three |
 | `GET` | `/v1/plans`, `/v1/plans/:id` | scoped to the caller |
 | `POST` | `/v1/plans/:id/swap` | `{slot}`; the engine re-closes the calorie gap |
-| `POST`/`GET` | `/v1/logs`, `DELETE /v1/logs/:id` | `foodId`+`portion`, or free text |
-| `GET` | `/v1/foods/search?q=`, `/v1/foods/:id`, `/v1/foods/barcode/:ean` | public data, still rate limited |
+| `POST`/`GET` | `/v1/logs`, `DELETE /v1/logs/:id` | `foodId`+`portion`, `recipeId`+`servings`, or free text |
+| `GET` | `/v1/foods/search?q=` | foods *and* recipes, kept in separate arrays; `kind=`, `region=` |
+| `GET` | `/v1/foods/:id`, `/v1/foods/recipes/:id`, `/v1/foods/barcode/:ean` | public data, still rate limited |
 | `POST`/`GET` | `/v1/weigh-ins`, `DELETE /v1/weigh-ins/:id` | one row per calendar day |
 | `GET` | `/v1/privacy/export` | one JSON document, as an attachment |
 | `POST`/`GET` | `/v1/privacy/consent` | PLAN.md §14 consent trail |
@@ -201,6 +202,12 @@ Tables: `users`, `credentials`, `sessions`, `refresh_tokens`, `profiles`,
   `ALL_RECIPES` from `@nutrifree/data` exactly as the client does, so there is
   one pool and it cannot drift. What Postgres holds is the per-100 g food
   table, which is what the USDA / Open Food Facts import will grow into.
+  `GET /v1/foods/search` therefore answers from both: Postgres for foods,
+  memory for recipes. The two come back in **separate arrays**, because a
+  food's nutrition is per 100 g and a recipe's is per serving — merging them
+  would invite a client to divide by 100 and be quietly wrong. A recipe
+  carries `servingGrams`, summed from its ingredients, so a portion can still
+  be shown as a weight, and `POST /v1/logs` takes `recipeId` + `servings`.
 - Multi-row writes are wrapped in `prisma.$transaction`: three tiers either all
   land or none do, and a swap replaces a plan's meals atomically.
 

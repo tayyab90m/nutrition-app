@@ -1,5 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { NUTRIENT } from "@nutrifree/db";
+import {
+  recipeById,
+  recipeServingGrams,
+  searchRecipes,
+} from "@nutrifree/data";
+import type { Recipe } from "@nutrifree/engine";
 import { NotFoundError } from "../../utils/errors";
 
 export interface PublicFood {
@@ -51,6 +57,52 @@ function toPublicFood(row: FoodRow): PublicFood {
       label: portion.label,
       grams: portion.grams,
     })),
+  };
+}
+
+/**
+ * A dish from the recipe pool, shaped for search results.
+ *
+ * Deliberately a different shape from `PublicFood`: a recipe's nutrition is
+ * per *serving*, not per 100 g, so flattening the two into one list would
+ * invite a client to divide by 100 and be silently wrong. `servingGrams` is
+ * there so a portion can still be shown as a weight.
+ */
+export interface PublicRecipe {
+  id: string;
+  name: string;
+  kind: "recipe";
+  cuisine: string;
+  region: string;
+  tier: string;
+  slots: string[];
+  perServing: Recipe["perServing"];
+  servingGrams: number;
+  costPerServing: number;
+  currency: string;
+  vegetarian: boolean;
+  vegan: boolean;
+  halal: boolean;
+  allergens: string[];
+}
+
+export function toPublicRecipe(recipe: Recipe): PublicRecipe {
+  return {
+    id: recipe.id,
+    name: recipe.name,
+    kind: "recipe",
+    cuisine: recipe.cuisine,
+    region: recipe.region,
+    tier: recipe.tier,
+    slots: recipe.slots,
+    perServing: recipe.perServing,
+    servingGrams: recipeServingGrams(recipe),
+    costPerServing: recipe.costPerServing,
+    currency: recipe.currency,
+    vegetarian: recipe.vegetarian,
+    vegan: recipe.vegan,
+    halal: recipe.halal,
+    allergens: recipe.allergens,
   };
 }
 
@@ -139,5 +191,24 @@ export function buildFoodsService(fastify: FastifyInstance) {
     return toPublicFood(row);
   }
 
-  return { search, byId, byBarcode };
+  /**
+   * The recipe pool, searched in memory. It comes from `@nutrifree/data`, the
+   * same 51 dishes the solver plans from and the client already holds — so a
+   * meal the planner served can be found and logged, which it could not be
+   * before.
+   */
+  function searchRecipePool(
+    query: string,
+    options: { region?: string; limit: number },
+  ): PublicRecipe[] {
+    return searchRecipes(query, options).map(toPublicRecipe);
+  }
+
+  function recipe(id: string): PublicRecipe {
+    const found = recipeById(id);
+    if (!found) throw new NotFoundError("Recipe not found", "not-found");
+    return toPublicRecipe(found);
+  }
+
+  return { search, byId, byBarcode, searchRecipePool, recipe };
 }

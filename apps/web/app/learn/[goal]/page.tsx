@@ -30,7 +30,7 @@ export default async function GuidePage({
   if (!guide) notFound();
 
   return (
-    <article className="space-y-4">
+    <article className="mx-auto max-w-3xl space-y-4">
       <header>
         <Link
           href="/learn"

@@ -41,7 +41,7 @@ export default function ProgressPage() {
   const loggedDays = new Set(logs.map((l) => l.date)).size;
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
         <p className="text-sm text-ink-soft">

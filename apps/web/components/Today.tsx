@@ -78,7 +78,11 @@ export function Today() {
         </p>
       </header>
 
-      <Card className="flex flex-col items-center gap-6">
+      {/* Two columns once there is room: today's state on the left, the log
+          and the numbers on the right. One stack on phone and tablet. */}
+      <div className="space-y-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
+      <div className="space-y-5">
+      <Card className="flex flex-col items-center gap-6 sm:flex-row sm:items-center lg:flex-col lg:items-center">
         <CalorieRing eaten={eaten.kcal} target={targets.kcal} />
         <div className="w-full space-y-3.5">
           <MacroBar
@@ -128,7 +132,9 @@ export function Today() {
       ) : null}
 
       <LogFood />
+      </div>
 
+      <div className="space-y-5">
       {logs.length > 0 ? (
         <Card>
           <SectionTitle>Today</SectionTitle>
@@ -158,6 +164,8 @@ export function Today() {
       ) : null}
 
       <NumbersCard derived={derived} />
+      </div>
+      </div>
     </div>
   );
 }

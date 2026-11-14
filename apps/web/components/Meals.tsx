@@ -75,7 +75,8 @@ export function Meals() {
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">{rules}</p>
       </header>
 
-      <ul className="space-y-3">
+      {/* Three meals sit side by side once the screen can hold them. */}
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-start">
         {day.meals.map((meal) => (
           <li key={meal.slot}>
             <MealCard meal={meal} onSwap={() => excludeRecipe(meal.recipe.id)} />

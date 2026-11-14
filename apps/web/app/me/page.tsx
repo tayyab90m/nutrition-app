@@ -51,7 +51,7 @@ export default function MePage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-2xl space-y-4">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">You</h1>
         <p className="text-sm text-ink-soft">

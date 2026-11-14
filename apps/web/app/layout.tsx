@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Sora } from "next/font/google";
-import { BottomNav } from "@/components/BottomNav";
+import { BottomNav, SideNav, TopBar } from "@/components/Nav";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import "./globals.css";
 
@@ -54,8 +54,19 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${sora.variable}`}>
       <body className="min-h-dvh bg-bg text-ink antialiased">
-        <div className="mx-auto flex min-h-dvh w-full max-w-screen-sm flex-col">
-          <main className="flex-1 px-5 pb-28 pt-6">{children}</main>
+        {/*
+          One shell, three shapes: a phone column with a bottom bar, a roomier
+          tablet column, and on a laptop a real website — sidebar beside a wide
+          content area, no bottom bar at all.
+        */}
+        <div className="mx-auto flex w-full max-w-[90rem]">
+          <SideNav />
+          <div className="min-w-0 flex-1">
+            <main className="mx-auto w-full max-w-screen-sm px-5 pb-28 pt-6 sm:max-w-2xl lg:max-w-5xl lg:px-10 lg:pb-14 lg:pt-10 xl:max-w-6xl">
+              <TopBar />
+              {children}
+            </main>
+          </div>
         </div>
         <BottomNav />
         <InstallPrompt />

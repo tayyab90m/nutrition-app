@@ -29,7 +29,7 @@ export function Onboarding() {
   const submit = (value: AnswerValue) => answer(step.id, value);
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-2xl space-y-4">
       <header className="flex items-center justify-between">
         <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
           Question {askedCount + 1} of about {STEPS.length}

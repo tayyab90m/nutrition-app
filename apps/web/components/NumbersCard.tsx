@@ -59,6 +59,7 @@ export function NumbersCard({ derived }: { derived: Derived }) {
           </p>
         ) : null}
 
+        <div className="space-y-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
         <Card className="space-y-4">
           <MacroRow
             label="Protein"
@@ -131,6 +132,7 @@ export function NumbersCard({ derived }: { derived: Derived }) {
             onClick={() => explain("Water", "waterMl")}
           />
         </Card>
+        </div>
 
         <Button
           full

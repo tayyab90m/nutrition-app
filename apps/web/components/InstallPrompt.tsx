@@ -47,7 +47,8 @@ export function InstallPrompt() {
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-20 z-50 px-4">
+    // Clears the bottom bar on phones; on desktop there is no bar to clear.
+    <div className="fixed inset-x-0 bottom-20 z-50 px-4 lg:bottom-6">
       <div className="rise mx-auto flex w-full max-w-screen-sm items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-lg">
         <div className="flex-1 text-sm">
           <p className="font-semibold">Keep NutriFree on your home screen</p>

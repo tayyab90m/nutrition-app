@@ -251,6 +251,41 @@ describe("profile, targets, plans, logs, foods, weigh-ins", () => {
     }
   });
 
+  it("tolerates a misspelt local name but not a merely similar one", async () => {
+    // Measured against the seed table: these typos score 0.57-0.60 on the
+    // alias they meant, while "saalan" (curry) scores only 0.43 on spinach's
+    // "saag". The floor sits between them.
+    for (const [typo, expected] of [
+      ["khajur", "Dates"],
+      ["dodh", "Milk, whole"],
+      ["palk", "Spinach, cooked"],
+      ["chana", "Chickpeas, cooked"],
+    ] as const) {
+      const response = await app.inject({
+        method: "GET",
+        url: `/v1/foods/search?q=${typo}&kind=foods`,
+      });
+      const foods = response.json().foods as { name: string }[];
+      assert.equal(
+        foods[0]?.name,
+        expected,
+        `"${typo}" ranked: ${foods.map((f) => f.name).join(", ") || "nothing"}`,
+      );
+    }
+
+    // "saalan" is curry, not spinach. Matching it on "saag" was noise.
+    const saalan = await app.inject({
+      method: "GET",
+      url: "/v1/foods/search?q=saalan&kind=foods",
+    });
+    const names = (saalan.json().foods as { name: string }[]).map((f) => f.name);
+    assert.equal(
+      names.includes("Spinach, cooked"),
+      false,
+      `saalan still returned: ${names.join(", ")}`,
+    );
+  });
+
   it("finds dishes the planner serves, which foods search alone could not", async () => {
     // These all returned nothing when only the per-100 g food table was
     // searched, even though the solver plans with them.

@@ -137,6 +137,13 @@ export function buildFoodsService(fastify: FastifyInstance) {
     // perfect 1 on an alias the ORDER BY never looked at. For a product whose
     // first launch region is Pakistan, that is the search being wrong in the
     // language its users actually type.
+    //
+    // The alias floor is 0.5 rather than the names' 0.4, measured against the
+    // seed table: "saalan" scores 0.43 on spinach's "saag" and means curry,
+    // while the typos worth keeping sit above — "khajur"/khajoor 0.57,
+    // "dodh"/doodh 0.57, "palk"/palak 0.60. Dropping the clause entirely and
+    // leaning on `<%` would raise the bar to 0.6 and lose those three, so a
+    // floor it is; 0.5 is the gap between the noise and the real misspellings.
     const matches = await prisma.$queryRaw<{ id: string }[]>`
       SELECT id
       FROM foods
@@ -147,7 +154,7 @@ export function buildFoodsService(fastify: FastifyInstance) {
               SELECT 1 FROM unnest(aliases) AS alias
               WHERE alias ILIKE ${"%" + term + "%"}
                  OR ${term} <% alias
-                 OR word_similarity(${term}, alias) >= 0.4
+                 OR word_similarity(${term}, alias) >= 0.5
             )
       ORDER BY
         GREATEST(

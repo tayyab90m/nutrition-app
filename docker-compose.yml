@@ -1,0 +1,45 @@
+# Local Postgres + Redis for apps/api.
+#
+#   docker compose up -d
+#   pnpm db:migrate && pnpm db:seed
+#
+# Postgres 16 with pg_trgm (created by the first migration). pgvector is not
+# used: nothing needs embeddings until the LLM work, and it would mean a
+# different image.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nutrifree-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nutrifree
+      POSTGRES_PASSWORD: nutrifree
+      POSTGRES_DB: nutrifree
+    ports:
+      - "5432:5432"
+    volumes:
+      - nutrifree-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nutrifree -d nutrifree"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: nutrifree-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - nutrifree-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  nutrifree-postgres:
+  nutrifree-redis:

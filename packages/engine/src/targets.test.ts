@@ -5,6 +5,8 @@ import {
   kcalOfMacros,
   KCAL_FLOOR,
   proteinReferenceWeightKg,
+  splitMacros,
+  targetsForKcal,
 } from "./targets";
 import type { Profile } from "./types";
 
@@ -226,5 +228,50 @@ describe("adaptKcal", () => {
     expect(result.kcal).toBe(1200);
     expect(result.deltaKcal).toBe(0);
     expect(result.reason).toContain("lowest");
+  });
+});
+
+describe("targetsForKcal", () => {
+  const profile: Profile = {
+    heightCm: 175,
+    weightKg: 80,
+    age: 30,
+    sex: "male",
+    activity: "moderate",
+    goal: "lose",
+  };
+
+  it("keeps everything that does not follow from calories", () => {
+    const base = computeTargets(profile);
+    const adapted = targetsForKcal(profile, base.kcal - 150);
+
+    expect(adapted.bmr).toBe(base.bmr);
+    expect(adapted.tdee).toBe(base.tdee);
+    expect(adapted.waterMl).toBe(base.waterMl);
+    expect(adapted.sodiumMaxMg).toBe(base.sodiumMaxMg);
+    expect(adapted.paceKgPerWeek).toEqual(base.paceKgPerWeek);
+  });
+
+  it("moves the macro split and fibre with the new calories", () => {
+    const base = computeTargets(profile);
+    const target = base.kcal - 150;
+    const adapted = targetsForKcal(profile, target);
+
+    expect(adapted.kcal).toBe(target);
+    // 14 g of fibre per 1,000 kcal, hand-computed from the new figure.
+    expect(adapted.fibreG).toBe(Math.round((target / 1000) * 14));
+    expect({
+      proteinG: adapted.proteinG,
+      fatG: adapted.fatG,
+      carbsG: adapted.carbsG,
+    }).toEqual(splitMacros(target, profile));
+  });
+
+  it("never returns a figure below the calorie floor", () => {
+    const female: Profile = { ...profile, sex: "female", weightKg: 50 };
+    const adapted = targetsForKcal(female, 900);
+
+    expect(adapted.kcal).toBe(1200);
+    expect(adapted.flooredToMinimum).toBe(true);
   });
 });

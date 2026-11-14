@@ -1,0 +1,442 @@
+import { after, before, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import type { FastifyInstance } from "fastify";
+import { buildApp } from "../src/app";
+import { createGuest, onboard, registerUser, type Identity } from "./helpers";
+
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
+}
+
+describe("profile, targets, plans, logs, foods, weigh-ins", () => {
+  let app: FastifyInstance;
+  let user: Identity;
+
+  before(async () => {
+    app = await buildApp({ logger: false });
+    await app.ready();
+    user = await registerUser(app);
+    await onboard(app, user);
+  });
+
+  after(async () => {
+    await app.close();
+  });
+
+  it("answers the health and readiness probes separately", async () => {
+    const health = await app.inject({ method: "GET", url: "/health" });
+    const ready = await app.inject({ method: "GET", url: "/ready" });
+
+    assert.equal(health.statusCode, 200);
+    assert.equal(health.json().status, "ok");
+    assert.equal(ready.statusCode, 200);
+    assert.equal(ready.json().checks.database, "ok");
+    assert.ok(ready.json().rateLimitStore);
+  });
+
+  it("says there is no profile yet rather than inventing one", async () => {
+    const fresh = await createGuest(app);
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/profile",
+      headers: fresh.headers,
+    });
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.json().error.code, "no-profile");
+  });
+
+  it("patches one field and leaves the rest alone", async () => {
+    const response = await app.inject({
+      method: "PATCH",
+      url: "/v1/profile",
+      headers: user.headers,
+      payload: { activity: "active" },
+    });
+
+    assert.equal(response.statusCode, 200);
+    const profile = response.json().profile;
+    assert.equal(profile.activity, "active");
+    assert.equal(profile.heightCm, 175);
+    assert.equal(profile.goal, "lose");
+
+    await app.inject({
+      method: "PATCH",
+      url: "/v1/profile",
+      headers: user.headers,
+      payload: { activity: "moderate" },
+    });
+  });
+
+  it("carries dietary rules into the plan the solver builds", async () => {
+    const vegan = await registerUser(app);
+    await onboard(app, vegan, { vegan: true, vegetarian: true, region: "GB", dailyBudget: 8 });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/plans/generate",
+      headers: vegan.headers,
+    });
+
+    assert.equal(response.statusCode, 201);
+    const plans = response.json().plans as {
+      meals: { recipe: { vegan: boolean; region: string } }[];
+    }[];
+    assert.equal(plans.length, 3);
+    for (const plan of plans) {
+      for (const meal of plan.meals) {
+        assert.equal(meal.recipe.vegan, true);
+        assert.equal(meal.recipe.region, "GB");
+      }
+    }
+  });
+
+  it("keeps the targets append-only", async () => {
+    const before = await app.prisma.target.count({ where: { userId: user.userId } });
+    await app.inject({
+      method: "POST",
+      url: "/v1/targets/compute",
+      headers: user.headers,
+    });
+    const afterCount = await app.prisma.target.count({
+      where: { userId: user.userId },
+    });
+
+    assert.equal(afterCount, before + 1);
+
+    const history = await app.inject({
+      method: "GET",
+      url: "/v1/targets",
+      headers: user.headers,
+    });
+    assert.ok((history.json().targets as unknown[]).length >= 2);
+  });
+
+  it("answers without appending when persist=false", async () => {
+    const before = await app.prisma.target.count({ where: { userId: user.userId } });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/targets/compute?persist=false",
+      headers: user.headers,
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().targetId, null);
+    assert.ok(response.json().targets.kcal > 0);
+    assert.equal(
+      await app.prisma.target.count({ where: { userId: user.userId } }),
+      before,
+    );
+  });
+
+  it("generates all three tiers as three real choices", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/plans/generate",
+      headers: user.headers,
+    });
+
+    assert.equal(response.statusCode, 201);
+    const plans = response.json().plans as {
+      tier: string;
+      dailyCost: number;
+      meals: unknown[];
+      shoppingList: unknown[];
+    }[];
+    assert.deepEqual(
+      plans.map((plan) => plan.tier).sort(),
+      ["economic", "medium", "premium"],
+    );
+    for (const plan of plans) {
+      assert.equal(plan.meals.length, 4);
+      assert.ok(plan.shoppingList.length > 0);
+      assert.ok(plan.dailyCost > 0);
+    }
+  });
+
+  it("swaps one slot and leaves the others in place", async () => {
+    const generated = await app.inject({
+      method: "POST",
+      url: "/v1/plans/generate?tier=economic",
+      headers: user.headers,
+    });
+    const plan = generated.json().plans[0];
+    const before = new Map<string, string>(
+      plan.meals.map((meal: { slot: string; recipe: { id: string } }) => [
+        meal.slot,
+        meal.recipe.id,
+      ]),
+    );
+
+    const response = await app.inject({
+      method: "POST",
+      url: `/v1/plans/${plan.id}/swap`,
+      headers: user.headers,
+      payload: { slot: "dinner" },
+    });
+
+    assert.equal(response.statusCode, 200);
+    const swapped = response.json().plan;
+    const after = new Map<string, string>(
+      swapped.meals.map((meal: { slot: string; recipe: { id: string } }) => [
+        meal.slot,
+        meal.recipe.id,
+      ]),
+    );
+
+    assert.notEqual(after.get("dinner"), before.get("dinner"));
+    assert.equal(after.get("breakfast"), before.get("breakfast"));
+    assert.equal(after.get("lunch"), before.get("lunch"));
+    assert.equal(swapped.meals.length, 4);
+    // The stored rows are replaced, not appended to.
+    assert.equal(
+      await app.prisma.planMeal.count({ where: { planId: plan.id } }),
+      4,
+    );
+  });
+
+  it("finds seeded foods by trigram similarity, typo and all", async () => {
+    const exact = await app.inject({ method: "GET", url: "/v1/foods/search?q=rice" });
+    assert.equal(exact.statusCode, 200);
+    const foods = exact.json().foods as { name: string; per100g: { kcal: number } }[];
+    assert.ok(foods.length > 0);
+    assert.ok(foods.some((food) => food.name.toLowerCase().includes("rice")));
+    assert.ok(foods[0]!.per100g.kcal > 0);
+
+    const typo = await app.inject({ method: "GET", url: "/v1/foods/search?q=chiken" });
+    assert.equal(typo.statusCode, 200);
+    const matches = typo.json().foods as { name: string }[];
+    assert.ok(
+      matches.some((food) => food.name.toLowerCase().includes("chicken")),
+      `pg_trgm found: ${matches.map((f) => f.name).join(", ")}`,
+    );
+  });
+
+  it("serves a food's per-100 g figures and its portions", async () => {
+    const search = await app.inject({ method: "GET", url: "/v1/foods/search?q=rice" });
+    const id = (search.json().foods as { id: string }[])[0]!.id;
+
+    const response = await app.inject({ method: "GET", url: `/v1/foods/${id}` });
+    assert.equal(response.statusCode, 200);
+    const food = response.json().food;
+    assert.ok(food.per100g.kcal > 0);
+    assert.ok(Array.isArray(food.portions));
+  });
+
+  it("logs a seeded food by portion label and does the gram conversion", async () => {
+    const search = await app.inject({
+      method: "GET",
+      url: "/v1/foods/search?q=rice,%20cooked",
+    });
+    const food = (search.json().foods as {
+      id: string;
+      per100g: { kcal: number };
+      portions: { label: string; grams: number }[];
+    }[])[0]!;
+    const portion = food.portions[0]!;
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/logs",
+      headers: user.headers,
+      payload: { foodId: food.id, portion: portion.label, slot: "lunch" },
+    });
+
+    assert.equal(response.statusCode, 201);
+    const log = response.json().log;
+    assert.equal(log.grams, portion.grams);
+    assert.equal(
+      log.kcal,
+      Math.round(food.per100g.kcal * (portion.grams / 100)),
+    );
+    assert.equal(log.foodId, food.id);
+  });
+
+  it("refuses a portion label the food does not have", async () => {
+    const search = await app.inject({ method: "GET", url: "/v1/foods/search?q=rice" });
+    const id = (search.json().foods as { id: string }[])[0]!.id;
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/logs",
+      headers: user.headers,
+      payload: { foodId: id, portion: "wheelbarrow" },
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json().error.code, "no-amount");
+  });
+
+  it("totals the day's logs it returns", async () => {
+    const fresh = await createGuest(app);
+    await app.inject({
+      method: "POST",
+      url: "/v1/logs",
+      headers: fresh.headers,
+      payload: { name: "A", grams: 100, kcal: 200, proteinG: 10, fatG: 5, carbsG: 20 },
+    });
+    await app.inject({
+      method: "POST",
+      url: "/v1/logs",
+      headers: fresh.headers,
+      payload: { name: "B", grams: 100, kcal: 300, proteinG: 20, fatG: 10, carbsG: 30 },
+    });
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/logs",
+      headers: fresh.headers,
+    });
+
+    assert.deepEqual(response.json().totals, {
+      kcal: 500,
+      proteinG: 30,
+      fatG: 15,
+      carbsG: 50,
+    });
+    assert.equal(response.json().meta.total, 2);
+  });
+
+  it("keeps one weigh-in per day and moves the profile weight with it", async () => {
+    const first = await app.inject({
+      method: "POST",
+      url: "/v1/weigh-ins",
+      headers: user.headers,
+      payload: { weightKg: 81.4, measuredOn: "2026-03-01" },
+    });
+    const correction = await app.inject({
+      method: "POST",
+      url: "/v1/weigh-ins",
+      headers: user.headers,
+      payload: { weightKg: 81.2, measuredOn: "2026-03-01" },
+    });
+
+    assert.equal(first.statusCode, 201);
+    assert.equal(correction.statusCode, 201);
+    assert.equal(correction.json().weighIn.id, first.json().weighIn.id);
+    assert.equal(correction.json().weighIn.weightKg, 81.2);
+
+    const profile = await app.prisma.profile.findUniqueOrThrow({
+      where: { userId: user.userId },
+    });
+    assert.equal(profile.weightKg, 81.2);
+  });
+
+  it("adapts calories from real weigh-ins, via the engine", async () => {
+    const adapting = await registerUser(app);
+    await onboard(app, adapting, { weightKg: 95, goal: "lose" });
+
+    // Dated relative to now, because /adapt only looks at the recent window.
+    await app.inject({
+      method: "POST",
+      url: "/v1/weigh-ins",
+      headers: adapting.headers,
+      payload: { weightKg: 95, measuredOn: daysAgo(21) },
+    });
+    // Barely moved in three weeks: the engine should cut calories.
+    await app.inject({
+      method: "POST",
+      url: "/v1/weigh-ins",
+      headers: adapting.headers,
+      payload: { weightKg: 94.9, measuredOn: daysAgo(0) },
+    });
+
+    const before = await app.inject({
+      method: "GET",
+      url: "/v1/targets/latest",
+      headers: adapting.headers,
+    });
+    const previousKcal = before.json().target.kcal;
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/targets/adapt",
+      headers: adapting.headers,
+      payload: { weeks: 12 },
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.ok(body.targets.kcal < previousKcal);
+    assert.ok(body.adjustment.deltaKcal < 0);
+    assert.ok(body.adjustment.reason.length > 0);
+    assert.equal(
+      (await app.prisma.target.findUniqueOrThrow({ where: { id: body.targetId } }))
+        .source,
+      "adapt",
+    );
+  });
+
+  it("will not adapt from a single weigh-in", async () => {
+    const thin = await registerUser(app);
+    await onboard(app, thin);
+    await app.inject({
+      method: "POST",
+      url: "/v1/weigh-ins",
+      headers: thin.headers,
+      payload: { weightKg: 82, measuredOn: daysAgo(3) },
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/targets/adapt",
+      headers: thin.headers,
+      payload: { weeks: 12 },
+    });
+
+    assert.equal(response.statusCode, 422);
+    assert.equal(response.json().error.code, "not-enough-weigh-ins");
+  });
+
+  it("tells the client what onboarding still needs", async () => {
+    const fresh = await createGuest(app);
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/onboarding/step",
+      headers: fresh.headers,
+      payload: { answers: { heightCm: 180, weightKg: 75 } },
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.complete, false);
+    assert.deepEqual(body.missing, ["age", "sex", "activity", "goal"]);
+  });
+
+  it("completes onboarding into a profile and a first target", async () => {
+    const fresh = await createGuest(app);
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/onboarding/complete",
+      headers: fresh.headers,
+      payload: {
+        heightCm: 180,
+        weightKg: 75,
+        age: 29,
+        sex: "male",
+        activity: "moderate",
+        goal: "gain",
+        region: "GB",
+        dailyBudget: 7,
+      },
+    });
+
+    assert.equal(response.statusCode, 201);
+    const body = response.json();
+    assert.equal(body.profile.region, "GB");
+    assert.ok(body.target.kcal > 0);
+    assert.equal(body.safety.blockPrescription, false);
+  });
+
+  it("lists the launch regions without an account", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/onboarding/regions",
+    });
+
+    assert.equal(response.statusCode, 200);
+    const codes = (response.json().regions as { code: string }[]).map((r) => r.code);
+    assert.ok(codes.includes("PK"));
+    assert.ok(codes.includes("GB"));
+  });
+});

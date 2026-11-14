@@ -1,0 +1,407 @@
+// NutriFree data model.
+//
+// Consumer-app shapes, per PLAN.md §11: a guest identity is a first-class
+// user, targets are append-only history, and every number the server stores
+// was produced by `@nutrifree/engine` — nothing here recomputes anything.
+//
+// pg_trgm backs food search (see migrations). pgvector is deliberately not
+// used: nothing needs embeddings until the LLM work, and it would force a
+// different Postgres image.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Engine's `Sex`. Values match the TypeScript union exactly so rows round-trip
+/// into `@nutrifree/engine` without a mapping layer.
+enum Sex {
+  male
+  female
+}
+
+/// Engine's `ActivityLevel`.
+enum ActivityLevel {
+  sedentary
+  light
+  moderate
+  active
+  athlete
+}
+
+/// Engine's `Goal`.
+enum Goal {
+  lose
+  gain
+  shape
+  maintain
+}
+
+/// Engine's `Tier`.
+enum Tier {
+  economic
+  medium
+  premium
+}
+
+/// Engine's `MealSlot`.
+enum MealSlot {
+  breakfast
+  lunch
+  dinner
+  snack
+}
+
+/// A guest is a real user with no credential. Upgrading to `registered` adds a
+/// credential and keeps the same row, so no data is lost.
+enum UserKind {
+  guest
+  registered
+}
+
+/// How a target row came to exist: a fresh compute, or the weekly adaptation.
+enum TargetSource {
+  compute
+  adapt
+}
+
+enum FoodLogSource {
+  text
+  barcode
+  photo
+  recipe
+}
+
+enum PasswordAlgo {
+  argon2id
+  bcrypt
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  kind            UserKind  @default(guest)
+  email           String?   @unique
+  emailVerifiedAt DateTime?
+  region          String    @default("PK")
+  locale          String    @default("en")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  credential      Credential?
+  sessions        Session[]
+  profile         Profile?
+  targets         Target[]
+  plans           Plan[]
+  foodLogs        FoodLog[]
+  weighIns        WeighIn[]
+  consents        ConsentLog[]
+  idempotencyKeys IdempotencyKey[]
+
+  @@map("users")
+}
+
+model Credential {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @unique @db.Uuid
+  passwordHash String
+  /// argon2id for everything we write; bcrypt only ever appears on rows
+  /// imported from elsewhere, and is re-hashed on next successful login.
+  algo         PasswordAlgo @default(argon2id)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("credentials")
+}
+
+/// One row per device. Signing in on a phone must not end the desktop session,
+/// so the refresh-token family hangs off a session rather than off the user.
+model Session {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  userAgent     String?
+  ip            String?
+  createdAt     DateTime  @default(now())
+  lastUsedAt    DateTime  @default(now())
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  /// Why the session ended: "logout", "reuse-detected", "account-deleted".
+  revokedReason String?
+
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokens RefreshToken[]
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Every refresh token ever issued for a session. Rotation marks the old row
+/// `rotatedAt`; presenting a rotated token again is a replay, and revokes the
+/// whole session family.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  sessionId String    @db.Uuid
+  /// SHA-256 of the token. The raw token is never stored.
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  rotatedAt DateTime?
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("refresh_tokens")
+}
+
+/// The user's current body and goal. Everything the engine's `Profile` needs,
+/// plus the region and budget the solver needs.
+model Profile {
+  id                      String        @id @default(uuid()) @db.Uuid
+  userId                  String        @unique @db.Uuid
+  heightCm                Float
+  weightKg                Float
+  age                     Int
+  sex                     Sex
+  activity                ActivityLevel
+  goal                    Goal
+  bodyFatPct              Float?
+  pregnantOrBreastfeeding Boolean       @default(false)
+  eatingDisorderHistory   Boolean       @default(false)
+  diabetic                Boolean       @default(false)
+  halal                   Boolean       @default(false)
+  vegetarian              Boolean       @default(false)
+  vegan                   Boolean       @default(false)
+  allergies               String[]      @default([])
+  excludedRecipeIds       String[]      @default([])
+  region                  String        @default("PK")
+  dailyBudget             Float?
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+/// Append-only. A new compute or weekly adaptation inserts a row; nothing here
+/// is ever updated, so the history of what the user was told survives.
+model Target {
+  id                String       @id @default(uuid()) @db.Uuid
+  userId            String       @db.Uuid
+  source            TargetSource @default(compute)
+  /// The exact engine `Profile` the numbers came from, so a target can always
+  /// be re-derived and checked against the engine.
+  profileSnapshot   Json
+  bmr               Float
+  tdee              Float
+  kcal              Int
+  proteinG          Float
+  fatG              Float
+  carbsG            Float
+  fibreG            Float
+  waterMl           Int
+  sodiumMaxMg       Int
+  flooredToMinimum  Boolean
+  bmrFormula        String
+  paceMinKgPerWeek  Float
+  paceMaxKgPerWeek  Float
+  explanations      Json
+  createdAt         DateTime     @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plans Plan[]
+
+  @@index([userId, createdAt])
+  @@map("targets")
+}
+
+model Plan {
+  id                      String   @id @default(uuid()) @db.Uuid
+  userId                  String   @db.Uuid
+  targetId                String?  @db.Uuid
+  tier                    Tier
+  region                  String
+  currency                String
+  seed                    String
+  dailyBudget             Float?
+  kcal                    Float
+  proteinG                Float
+  fatG                    Float
+  carbsG                  Float
+  dailyCost               Float
+  costShareOfBudget       Float?
+  withinKcalTolerance     Boolean
+  withinProteinTolerance  Boolean
+  withinTierBudget        Boolean?
+  withinStatedBudget      Boolean?
+  budgetAllowance         Float?
+  /// The engine's shopping list for this day, stored as produced.
+  shoppingList            Json
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  target Target?    @relation(fields: [targetId], references: [id], onDelete: SetNull)
+  meals  PlanMeal[]
+
+  @@index([userId, createdAt])
+  @@map("plans")
+}
+
+model PlanMeal {
+  id         String   @id @default(uuid()) @db.Uuid
+  planId     String   @db.Uuid
+  slot       MealSlot
+  position   Int
+  recipeId   String
+  recipeName String
+  /// The full engine `Recipe` as planned. Keeping it means a swap can rebuild
+  /// the exact `DayPlan` the engine produced instead of guessing at it.
+  recipe     Json
+  servings   Float
+  kcal       Float
+  proteinG   Float
+  fatG       Float
+  carbsG     Float
+  cost       Float
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, slot])
+  @@index([planId])
+  @@map("plan_meals")
+}
+
+model FoodLog {
+  id       String        @id @default(uuid()) @db.Uuid
+  userId   String        @db.Uuid
+  foodId   String?
+  name     String
+  grams    Float
+  kcal     Float
+  proteinG Float
+  fatG     Float
+  carbsG   Float
+  slot     MealSlot?
+  source   FoodLogSource @default(text)
+  loggedAt DateTime      @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food Food? @relation(fields: [foodId], references: [id], onDelete: SetNull)
+
+  @@index([userId, loggedAt])
+  @@map("food_logs")
+}
+
+model WeighIn {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  weightKg   Float
+  /// One weigh-in per calendar day; a second one for the same day replaces it.
+  measuredOn DateTime @db.Date
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, measuredOn])
+  @@index([userId, measuredOn])
+  @@map("weigh_ins")
+}
+
+/// Shared food table. Nutrients live in `food_nutrients` keyed by USDA
+/// nutrient id, per CLAUDE.md, and every amount is per 100 g.
+model Food {
+  id            String   @id
+  canonicalName String
+  source        String
+  sourceId      String?
+  barcode       String?  @unique
+  brand         String?
+  countryCodes  String[] @default([])
+  category      String?
+  isRecipe      Boolean  @default(false)
+  verified      Boolean  @default(false)
+  aliases       String[] @default([])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  nutrients FoodNutrient[]
+  portions  FoodPortion[]
+  logs      FoodLog[]
+
+  @@index([canonicalName])
+  @@map("foods")
+}
+
+model FoodNutrient {
+  foodId        String
+  /// USDA FoodData Central nutrient id: 1008 kcal, 1003 protein, 1004 fat,
+  /// 1005 carbohydrate.
+  nutrientId    Int
+  amountPer100g Float
+
+  food Food @relation(fields: [foodId], references: [id], onDelete: Cascade)
+
+  @@id([foodId, nutrientId])
+  @@map("food_nutrients")
+}
+
+model FoodPortion {
+  id     String @id @default(uuid()) @db.Uuid
+  foodId String
+  label  String
+  grams  Float
+
+  food Food @relation(fields: [foodId], references: [id], onDelete: Cascade)
+
+  @@unique([foodId, label])
+  @@map("food_portions")
+}
+
+/// Offline retries must be safe (CLAUDE.md). A write carrying an
+/// `Idempotency-Key` stores its response here; a repeat of the same key and
+/// body replays it instead of writing twice.
+model IdempotencyKey {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  key          String
+  method       String
+  path         String
+  /// SHA-256 of the request body, so the same key with a different body is a
+  /// client bug (409) rather than a silent wrong replay.
+  requestHash  String
+  statusCode   Int
+  responseBody Json
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+/// GDPR / UK GDPR / PDPB / DPDP consent trail (PLAN.md §14). Append-only, and
+/// deliberately outlives the user row: a deletion is itself a logged event.
+model ConsentLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  /// "terms", "photo-upload", "analytics", "data-export", "account-deletion".
+  kind      String
+  granted   Boolean
+  detail    String?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("consent_log")
+}

@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  monorepo:
+    name: typecheck, build and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      # No TEST_DATABASE_URL here, so the API suite skips with a notice and
+      # the engine and data packages' unit tests run. The api job below is the
+      # one that exercises the database.
+      - run: pnpm test
+
+  api:
+    name: api tests against Postgres and Redis
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: nutrifree
+          POSTGRES_PASSWORD: nutrifree
+          POSTGRES_DB: nutrifree
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nutrifree" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://nutrifree:nutrifree@localhost:5432/nutrifree?schema=public
+      TEST_DATABASE_URL: postgresql://nutrifree:nutrifree@localhost:5432/nutrifree_test?schema=public
+      JWT_SECRET: ci-access-secret-at-least-32-characters
+      JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters
+      COOKIE_SECRET: ci-cookie-secret-at-least-32-characters
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - name: create the throwaway test database
+        run: |
+          PGPASSWORD=nutrifree psql -h localhost -U nutrifree -d postgres \
+            -c 'CREATE DATABASE nutrifree_test OWNER nutrifree;'
+      # Proves the migrations apply to an empty database, not just that the
+      # schema file parses.
+      - run: pnpm db:migrate:deploy
+      - run: pnpm db:seed
+      - run: pnpm api:test

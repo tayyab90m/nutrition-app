@@ -7,7 +7,7 @@ export function Card({
 }: ComponentProps<"section">) {
   return (
     <section
-      className={`rounded-[1.375rem] border border-border bg-surface p-5 ${className}`}
+      className={`rounded-[1.375rem] border border-border bg-surface p-5 shadow-card ${className}`}
       {...rest}
     >
       {children}

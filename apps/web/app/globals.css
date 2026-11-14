@@ -47,7 +47,15 @@
   --c-action: #16241b;
   --c-action-ink: #ffffff;
 
-  --c-accent: #a5630b;
+  /* The one dark card on a light screen, for the thing you act on today. */
+  --c-feature: #16241b;
+  --c-feature-ink: #ffffff;
+  --c-feature-soft: #93a98c;
+  --c-feature-border: #253529;
+  --c-feature-accent: #8ccb5a;
+  --c-feature-accent-ink: #0f1a10;
+
+  --c-accent: #8f5609;
   --c-accent-soft: #fbf2dc;
   --c-accent-border: #ebd9a8;
 
@@ -57,7 +65,7 @@
 
   --c-protein: #2f7d32;
   --c-carbs: #1d6fb8;
-  --c-fat: #a5630b;
+  --c-fat: #8f5609;
 
   --c-shadow: 0 1px 2px rgb(18 26 19 / 0.04), 0 8px 24px -12px rgb(18 26 19 / 0.12);
   --c-thumb-glow: rgb(60 122 34 / 0.28);
@@ -92,6 +100,14 @@
        mint button it was designed with. */
     --c-action: #5eead4;
     --c-action-ink: #06201b;
+
+    /* Already dark everywhere, so the feature card is a raised surface. */
+    --c-feature: #1b2622;
+    --c-feature-ink: #e9f0ec;
+    --c-feature-soft: #9dafa7;
+    --c-feature-border: #2a3632;
+    --c-feature-accent: #5eead4;
+    --c-feature-accent-ink: #06201b;
 
     --c-accent: #fbbf24;
     --c-accent-soft: #2a2011;
@@ -129,6 +145,13 @@
 
   --color-action: var(--c-action);
   --color-action-ink: var(--c-action-ink);
+
+  --color-feature: var(--c-feature);
+  --color-feature-ink: var(--c-feature-ink);
+  --color-feature-soft: var(--c-feature-soft);
+  --color-feature-border: var(--c-feature-border);
+  --color-feature-accent: var(--c-feature-accent);
+  --color-feature-accent-ink: var(--c-feature-accent-ink);
 
   --color-accent: var(--c-accent);
   --color-accent-soft: var(--c-accent-soft);

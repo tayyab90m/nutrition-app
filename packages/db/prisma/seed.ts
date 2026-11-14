@@ -8,9 +8,12 @@
  * per-100 g food table, which is what the USDA / Open Food Facts import will
  * grow into.
  */
-import "dotenv/config";
 import { SEED_FOODS, ALL_RECIPES } from "@nutrifree/data";
+import { loadEnv, requireDatabaseUrl } from "../scripts/load-env";
 import { NUTRIENT, PrismaClient } from "../src/index";
+
+loadEnv();
+requireDatabaseUrl();
 
 const prisma = new PrismaClient();
 

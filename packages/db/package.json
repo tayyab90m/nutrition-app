@@ -9,13 +9,13 @@
   },
   "scripts": {
     "build": "prisma generate",
-    "generate": "prisma generate",
-    "migrate": "prisma migrate dev",
-    "migrate:deploy": "prisma migrate deploy",
-    "migrate:reset": "prisma migrate reset --force",
+    "generate": "tsx scripts/with-env.ts generate",
+    "migrate": "tsx scripts/with-env.ts migrate deploy",
+    "migrate:reset": "tsx scripts/with-env.ts migrate reset --force",
     "seed": "tsx prisma/seed.ts",
-    "studio": "prisma studio",
-    "typecheck": "tsc --noEmit"
+    "studio": "tsx scripts/with-env.ts studio",
+    "typecheck": "tsc --noEmit",
+    "migrate:new": "tsx scripts/with-env.ts migrate dev"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

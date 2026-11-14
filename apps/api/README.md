@@ -47,7 +47,8 @@ workspace import.
 ```bash
 docker compose up -d                   # Postgres 16 + Redis 7, from the repo root
 cp apps/api/.env.example apps/api/.env # then fill in the three secrets
-pnpm db:migrate                        # creates the schema and pg_trgm
+echo 'DATABASE_URL="postgresql://nutrifree:nutrifree@localhost:5432/nutrifree?schema=public"' > .env
+pnpm db:migrate                        # applies the schema and pg_trgm
 pnpm db:seed                           # loads the food table from @nutrifree/data
 pnpm api:dev                           # :4000
 ```

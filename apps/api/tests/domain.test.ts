@@ -212,6 +212,45 @@ describe("profile, targets, plans, logs, foods, weigh-ins", () => {
     );
   });
 
+  it("ranks an exact alias match first, not a fuzzy name match", async () => {
+    // "daal" is an alias of "Lentils, cooked" and appears in no food's name.
+    // Scoring names only put "Dates" and "Dark chocolate" above it on 0.4 of
+    // shared letters, which is the search failing in the language a Pakistani
+    // user actually types.
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/foods/search?q=daal",
+    });
+
+    assert.equal(response.statusCode, 200);
+    const foods = response.json().foods as { name: string; aliases: string[] }[];
+    assert.ok(foods.length > 0, "expected at least one match for 'daal'");
+    assert.equal(
+      foods[0]!.name,
+      "Lentils, cooked",
+      `ranked: ${foods.map((f) => f.name).join(", ")}`,
+    );
+  });
+
+  it("ranks local-name aliases first across the seed table", async () => {
+    for (const [alias, expected] of [
+      ["khajoor", "Dates"],
+      ["anda", "Egg, whole"],
+      ["doodh", "Milk, whole"],
+    ] as const) {
+      const response = await app.inject({
+        method: "GET",
+        url: `/v1/foods/search?q=${alias}`,
+      });
+      const foods = response.json().foods as { name: string }[];
+      assert.equal(
+        foods[0]?.name,
+        expected,
+        `"${alias}" ranked: ${foods.map((f) => f.name).join(", ") || "nothing"}`,
+      );
+    }
+  });
+
   it("serves a food's per-100 g figures and its portions", async () => {
     const search = await app.inject({ method: "GET", url: "/v1/foods/search?q=rice" });
     const id = (search.json().foods as { id: string }[])[0]!.id;

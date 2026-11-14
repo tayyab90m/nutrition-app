@@ -58,7 +58,7 @@ export function buildFoodsService(fastify: FastifyInstance) {
   const { prisma } = fastify;
 
   /**
-   * Trigram search over the canonical name, with an alias match as a fallback.
+   * Trigram search over the canonical name and the aliases together.
    * pg_trgm gets "chiken" to "Chicken breast, cooked" without a separate
    * search service; the GIN index is created by the first migration.
    */
@@ -76,6 +76,15 @@ export function buildFoodsService(fastify: FastifyInstance) {
     // explicit `>= 0.4` is the one that actually catches those; it means a
     // sequential scan, which is fine over a seed table and is the thing to
     // revisit when the USDA import makes this table large.
+    //
+    // Ranking scores the aliases as well as the name and takes the better of
+    // the two. Aliases are where the local names live — "daal", "khajoor",
+    // "anda" — so scoring the canonical name alone ranked "Lentils, cooked"
+    // *below* "Dates" and "Dark chocolate" for the query "daal": those score
+    // 0.4 on stray shared letters, while lentils scores 0 on its name and a
+    // perfect 1 on an alias the ORDER BY never looked at. For a product whose
+    // first launch region is Pakistan, that is the search being wrong in the
+    // language its users actually type.
     const matches = await prisma.$queryRaw<{ id: string }[]>`
       SELECT id
       FROM foods
@@ -86,9 +95,17 @@ export function buildFoodsService(fastify: FastifyInstance) {
               SELECT 1 FROM unnest(aliases) AS alias
               WHERE alias ILIKE ${"%" + term + "%"}
                  OR ${term} <% alias
+                 OR word_similarity(${term}, alias) >= 0.4
             )
       ORDER BY
-        word_similarity(${term}, "canonicalName") DESC,
+        GREATEST(
+          word_similarity(${term}, "canonicalName"),
+          COALESCE(
+            (SELECT MAX(word_similarity(${term}, alias))
+             FROM unnest(aliases) AS alias),
+            0
+          )
+        ) DESC,
         "canonicalName" ASC
       LIMIT ${limit}
     `;

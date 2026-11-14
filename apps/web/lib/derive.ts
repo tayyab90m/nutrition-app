@@ -43,7 +43,12 @@ export interface Derived {
  */
 export function derive(
   draft: Draft,
-  options: { seed: string; excludedRecipeIds: string[]; dayNonce: number },
+  options: {
+    seed: string;
+    excludedRecipeIds: string[];
+    dayNonce: number;
+    recentBySlot: Record<string, string[]>;
+  },
 ): Derived {
   const region = regionOf(draft.region);
   const profile = profileOf(draft);
@@ -78,6 +83,8 @@ export function derive(
       targets,
       region: region.code,
       dietary,
+      // "Not this one" rotates the slot forward instead of losing the dish.
+      avoidBySlot: options.recentBySlot,
       slots: THREE_MEAL_SHARE,
       seed: `${options.seed}|${options.dayNonce}`,
     });
@@ -95,12 +102,22 @@ export function useDerived(): Derived {
   const draft = useDraft();
   const seed = useStore((s) => s.seed);
   const excludedRecipeIds = useStore((s) => s.excludedRecipeIds);
+  const recentBySlot = useStore((s) => s.recentBySlot);
   const dayNonce = useStore((s) => s.dayNonce);
 
   return useMemo(
-    () => derive(draft, { seed, excludedRecipeIds, dayNonce }),
+    () => derive(draft, { seed, excludedRecipeIds, dayNonce, recentBySlot }),
     // The draft is rebuilt on every render, so depend on its contents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(draft), seed, excludedRecipeIds.join(","), dayNonce],
+    [
+      JSON.stringify(draft),
+      seed,
+      excludedRecipeIds.join(","),
+      dayNonce,
+      // A stable string, not the object: the selector hands back a new
+      // reference on every swap and this memo must key off the contents
+      // (CLAUDE.md on stable snapshots).
+      JSON.stringify(recentBySlot),
+    ],
   );
 }

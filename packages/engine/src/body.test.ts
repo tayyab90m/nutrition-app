@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   bmi,
   classifyBmi,
+  cmToFeetInches,
+  formatFeetInches,
   healthyWeightRangeKg,
   katchMcArdle,
   leanMassKg,
@@ -106,5 +108,33 @@ describe("bmi", () => {
   it("derives the healthy weight range from the 18.5–24.9 band", () => {
     // 1.72²: 18.5 × 2.9584 = 54.73, 24.9 × 2.9584 = 73.66
     expect(healthyWeightRangeKg(172)).toEqual({ min: 54.7, max: 73.7 });
+  });
+});
+
+describe("cmToFeetInches", () => {
+  it("converts the heights the slider actually offers", () => {
+    // Hand-computed: 170 / 2.54 = 66.9 in -> 67 in -> 5 ft 7 in.
+    expect(cmToFeetInches(170)).toEqual({ feet: 5, inches: 7 });
+    expect(cmToFeetInches(130)).toEqual({ feet: 4, inches: 3 });
+    expect(cmToFeetInches(215)).toEqual({ feet: 7, inches: 1 });
+  });
+
+  it("carries 12 inches into a foot instead of reading 5'12\"", () => {
+    // 182.9 cm is 71.99 in, which rounds to 72 -> exactly 6 ft.
+    expect(cmToFeetInches(182.9)).toEqual({ feet: 6, inches: 0 });
+    expect(cmToFeetInches(152.4)).toEqual({ feet: 5, inches: 0 });
+  });
+
+  it("formats the way the UI shows it", () => {
+    expect(formatFeetInches(170)).toBe("5'7\"");
+    expect(formatFeetInches(182.9)).toBe("6'0\"");
+  });
+
+  it("round-trips within an inch", () => {
+    for (let cm = 130; cm <= 215; cm += 1) {
+      const { feet, inches } = cmToFeetInches(cm);
+      const backToCm = (feet * 12 + inches) * 2.54;
+      expect(Math.abs(backToCm - cm), `${cm} cm`).toBeLessThanOrEqual(1.27);
+    }
   });
 });

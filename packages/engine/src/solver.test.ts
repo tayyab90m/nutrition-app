@@ -326,3 +326,88 @@ describe("swapMeal", () => {
     );
   });
 });
+
+describe("avoidBySlot — swapping rotates instead of bouncing", () => {
+  // Eight lunches, so a rotation of seven has somewhere to go. The engine
+  // stays I/O-free, so this is a fixture, not the real pool.
+  const rotationPool: Recipe[] = [
+    recipe("rot-breakfast", "economic", ["breakfast"], 420, 20, 40),
+    recipe("rot-dinner", "economic", ["dinner"], 600, 30, 70),
+    ...Array.from({ length: 8 }, (_, index) =>
+      recipe(`rot-lunch-${index}`, "economic", ["lunch"], 600, 28 + index, 70),
+    ),
+  ];
+
+  const base = {
+    pool: rotationPool,
+    targets: { kcal: 2000, proteinG: 120 },
+    region: "PK",
+    slots: THREE_MEAL_SHARE,
+    seed: "rotation",
+  };
+
+  const lunchOf = (plan: ReturnType<typeof solveDayPlan>) =>
+    plan.meals.find((m) => m.slot === "lunch")!.recipe.id;
+
+  it("keeps finding a new dish for seven swaps in a row", () => {
+    const seen = [lunchOf(solveDayPlan(base))];
+
+    for (let swap = 0; swap < 7; swap += 1) {
+      const next = lunchOf(
+        solveDayPlan({ ...base, avoidBySlot: { lunch: [...seen] } }),
+      );
+      expect(seen, `swap ${swap + 1} repeated ${next}`).not.toContain(next);
+      seen.push(next);
+    }
+
+    expect(new Set(seen).size).toBe(8);
+  });
+
+  it("starts the rotation over rather than refusing once dishes run out", () => {
+    const everyLunch = rotationPool
+      .filter((r) => r.slots.includes("lunch"))
+      .map((r) => r.id);
+
+    // Every dish in the slot is "recent": the solver must still produce a day.
+    const day = solveDayPlan({ ...base, avoidBySlot: { lunch: everyLunch } });
+
+    expect(everyLunch).toContain(lunchOf(day));
+  });
+
+  it("avoids a dish in one slot without hiding it from the others", () => {
+    const shared = [
+      recipe("shared-a", "economic", ["lunch", "dinner"], 600, 30, 70),
+      recipe("shared-b", "economic", ["lunch", "dinner"], 580, 28, 68),
+      recipe("rot-breakfast", "economic", ["breakfast"], 420, 20, 40),
+    ];
+    const options = { ...base, pool: shared };
+
+    const day = solveDayPlan({ ...options, avoidBySlot: { lunch: ["shared-a"] } });
+
+    expect(lunchOf(day)).not.toBe("shared-a");
+    // Still available where it was not avoided.
+    expect(day.meals.find((m) => m.slot === "dinner")!.recipe.id).toBe("shared-a");
+  });
+
+  it("changes nothing when no slot has history", () => {
+    expect(solveDayPlan({ ...base, avoidBySlot: {} })).toEqual(
+      solveDayPlan(base),
+    );
+  });
+
+  it("holds the avoided dish out of the cost and protein passes too", () => {
+    // Every candidate funnels through one function, so a later pass cannot
+    // quietly reintroduce the dish the user just swapped away from.
+    const first = lunchOf(solveDayPlan({ ...base, tier: "economic", dailyBudget: 400 }));
+    const next = lunchOf(
+      solveDayPlan({
+        ...base,
+        tier: "economic",
+        dailyBudget: 400,
+        avoidBySlot: { lunch: [first] },
+      }),
+    );
+
+    expect(next).not.toBe(first);
+  });
+});

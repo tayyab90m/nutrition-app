@@ -89,3 +89,25 @@ export function restingEnergy(profile: Profile): {
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
+
+/**
+ * Centimetres as feet and inches.
+ *
+ * Shown beside the cm figure during onboarding: plenty of people know their
+ * height in one unit and not the other, and a number you cannot picture is a
+ * number you cannot sanity-check. Rounds to the nearest inch and carries 12
+ * inches into a foot, so 182.9 cm reads 6'0" and never 5'12".
+ */
+export function cmToFeetInches(heightCm: number): {
+  feet: number;
+  inches: number;
+} {
+  const totalInches = Math.round(heightCm / 2.54);
+  return { feet: Math.floor(totalInches / 12), inches: totalInches % 12 };
+}
+
+/** The same, as the string the UI shows: `5'7"`. */
+export function formatFeetInches(heightCm: number): string {
+  const { feet, inches } = cmToFeetInches(heightCm);
+  return `${feet}'${inches}"`;
+}

@@ -40,6 +40,12 @@ interface NutriState {
   logs: FoodLogEntry[];
   weighIns: WeighIn[];
   excludedRecipeIds: string[];
+  /**
+   * Dishes recently shown in each slot, oldest first. Swapping adds to this
+   * rather than banishing the dish: the solver skips what is here until the
+   * slot runs out, then the rotation starts over.
+   */
+  recentBySlot: Record<string, string[]>;
   hydrated: boolean;
 
   answer: (stepId: string, value: AnswerValue) => void;
@@ -49,6 +55,8 @@ interface NutriState {
   removeLog: (id: string) => void;
   addWeighIn: (weightKg: number) => void;
   excludeRecipe: (recipeId: string) => void;
+  /** "Not this one" — rotate the slot on to the next dish. */
+  swapSlot: (slot: string, recipeId: string) => void;
   reshuffleDay: () => void;
   clearExclusions: () => void;
   setHydrated: () => void;
@@ -63,6 +71,13 @@ function newId(): string {
   return Math.random().toString(36).slice(2, 10);
 }
 
+/**
+ * How many dishes a slot remembers before it loops. A slot has roughly a
+ * dozen dishes, so remembering more than this would leave nothing to serve
+ * and the rotation would restart on every swap anyway.
+ */
+const MAX_RECENT_PER_SLOT = 8;
+
 export const useStore = create<NutriState>()(
   persist(
     (set) => ({
@@ -70,6 +85,7 @@ export const useStore = create<NutriState>()(
       region: DEFAULT_REGION,
       seed: newId(),
       dayNonce: 0,
+      recentBySlot: {},
       logs: [],
       weighIns: [],
       excludedRecipeIds: [],
@@ -99,6 +115,7 @@ export const useStore = create<NutriState>()(
           logs: [],
           weighIns: [],
           excludedRecipeIds: [],
+          recentBySlot: {},
           seed: newId(),
           dayNonce: 0,
         }),
@@ -132,6 +149,22 @@ export const useStore = create<NutriState>()(
           };
         }),
 
+      swapSlot: (slot, recipeId) =>
+        set((state) => {
+          const seen = state.recentBySlot[slot] ?? [];
+          if (seen[seen.length - 1] === recipeId) return state;
+          return {
+            recentBySlot: {
+              ...state.recentBySlot,
+              // Keep the trail bounded: the pool per slot is roughly a dozen
+              // dishes, so a longer memory would only ever empty the slot.
+              [slot]: [...seen.filter((id) => id !== recipeId), recipeId].slice(
+                -MAX_RECENT_PER_SLOT,
+              ),
+            },
+          };
+        }),
+
       excludeRecipe: (recipeId) =>
         set((state) =>
           state.excludedRecipeIds.includes(recipeId)
@@ -152,6 +185,13 @@ export const useStore = create<NutriState>()(
         void _h;
         return rest;
       },
+      merge: (persisted, current) => ({
+        ...current,
+        ...(persisted as Partial<NutriState>),
+        // Added after v1 shipped: a browser with older saved state has none.
+        recentBySlot:
+          (persisted as Partial<NutriState>)?.recentBySlot ?? current.recentBySlot,
+      }),
       onRehydrateStorage: () => (state) => {
         // First run: guess the country from the browser before anything renders.
         if (state && Object.keys(state.answers).length === 0) {

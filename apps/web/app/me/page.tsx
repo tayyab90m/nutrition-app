@@ -14,15 +14,11 @@ export default function MePage() {
   const answers = useStore((s) => s.answers);
   const region = useStore((s) => s.region);
   const answer = useStore((s) => s.answer);
-  const resetOnboarding = useStore((s) => s.resetOnboarding);
   const excluded = useStore((s) => s.excludedRecipeIds);
   const clearExclusions = useStore((s) => s.clearExclusions);
-  const logs = useStore((s) => s.logs);
-  const weighIns = useStore((s) => s.weighIns);
   const derived = useDerived();
 
   const [editing, setEditing] = useState<string | null>(null);
-  const [confirmingReset, setConfirmingReset] = useState(false);
 
   if (!hydrated) {
     return <div className="h-64 animate-pulse rounded-2xl bg-surface-2" />;
@@ -33,21 +29,6 @@ export default function MePage() {
   const save = (stepId: string, value: AnswerValue) => {
     answer(stepId, value);
     setEditing(null);
-  };
-
-  const exportData = () => {
-    const payload = JSON.stringify(
-      { answers, region, logs, weighIns, excludedRecipeIds: excluded },
-      null,
-      2,
-    );
-    const blob = new Blob([payload], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `nutrifree-export-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
   };
 
   return (
@@ -127,50 +108,14 @@ export default function MePage() {
       ) : null}
 
       <Card>
-        <SectionTitle hint="Everything lives in this browser. Nothing is uploaded.">
-          Your data
-        </SectionTitle>
-        <div className="space-y-2">
-          <Button variant="secondary" onClick={exportData} full>
-            Export as JSON
-          </Button>
-          {confirmingReset ? (
-            <div className="rounded-xl border border-danger/40 bg-danger-soft p-3">
-              <p className="text-sm leading-relaxed">
-                This deletes your answers, {logs.length} logged{" "}
-                {logs.length === 1 ? "item" : "items"} and {weighIns.length}{" "}
-                {weighIns.length === 1 ? "weigh-in" : "weigh-ins"} from this
-                device. It cannot be undone.
-              </p>
-              <div className="mt-3 flex gap-2">
-                <Button
-                  onClick={() => {
-                    resetOnboarding();
-                    setConfirmingReset(false);
-                  }}
-                  className="bg-danger"
-                >
-                  Delete everything
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmingReset(false)}>
-                  Keep it
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <Button variant="ghost" onClick={() => setConfirmingReset(true)} full>
-              Delete everything
-            </Button>
-          )}
-        </div>
-      </Card>
-
-      <Card>
         <SectionTitle>About</SectionTitle>
         <p className="text-sm leading-relaxed text-ink-soft">
           NutriFree is free, with no ads and no tracking in the coach flow. Food
           data comes from open sources: USDA FoodData Central (public domain) and
           Open Food Facts (ODbL).
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+          Everything lives in this browser. Nothing is uploaded.
         </p>
         <p className="mt-2 text-xs leading-relaxed text-ink-faint">
           {MEDICAL_DISCLAIMER}

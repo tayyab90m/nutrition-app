@@ -192,6 +192,11 @@ function SliderControl({
           <span className="ml-1 text-base font-medium text-ink-soft">
             {input.suffix}
           </span>
+          {input.secondary ? (
+            <span className="ml-2 text-base font-medium text-ink-faint tabular-nums">
+              {input.secondary(value)}
+            </span>
+          ) : null}
         </output>
         <div className="flex gap-1">
           <StepButton
@@ -216,7 +221,11 @@ function SliderControl({
         step={input.step}
         value={value}
         onChange={(event) => setValue(Number(event.target.value))}
-        aria-valuetext={`${value} ${input.suffix}`}
+        aria-valuetext={
+          input.secondary
+            ? `${value} ${input.suffix}, ${input.secondary(value)}`
+            : `${value} ${input.suffix}`
+        }
       />
       <div className="flex justify-between text-xs text-ink-faint">
         <span>

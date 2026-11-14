@@ -105,19 +105,17 @@ export function useDerived(): Derived {
   const recentBySlot = useStore((s) => s.recentBySlot);
   const dayNonce = useStore((s) => s.dayNonce);
 
+  // These selectors hand back a fresh reference on every render, so the memo
+  // keys off stable strings of their contents rather than the objects
+  // themselves (CLAUDE.md on stable snapshots). Hoisted into variables because
+  // the lint rule cannot statically check an expression in the dependency list.
+  const draftKey = JSON.stringify(draft);
+  const excludedKey = excludedRecipeIds.join(",");
+  const recentKey = JSON.stringify(recentBySlot);
+
   return useMemo(
     () => derive(draft, { seed, excludedRecipeIds, dayNonce, recentBySlot }),
-    // The draft is rebuilt on every render, so depend on its contents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      JSON.stringify(draft),
-      seed,
-      excludedRecipeIds.join(","),
-      dayNonce,
-      // A stable string, not the object: the selector hands back a new
-      // reference on every swap and this memo must key off the contents
-      // (CLAUDE.md on stable snapshots).
-      JSON.stringify(recentBySlot),
-    ],
+    [draftKey, seed, excludedKey, dayNonce, recentKey],
   );
 }

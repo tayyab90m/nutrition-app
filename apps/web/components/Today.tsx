@@ -8,7 +8,7 @@ import { LogFood } from "./LogFood";
 import { CalorieRing, MacroBar } from "./Rings";
 import { NumbersCard } from "./NumbersCard";
 import { SafetyCard, SafetyNotes } from "./SafetyCard";
-import { Button, Card, Eyebrow, SectionTitle } from "./ui";
+import { Button, Card, SectionTitle } from "./ui";
 
 const DAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
 

@@ -8,10 +8,10 @@ Read `PLAN.md` before any non-trivial change. It is the source of truth for prod
 
 - Monorepo: Turborepo + pnpm
 - `apps/web` — Next.js 15 (App Router), React 19, TypeScript, Tailwind, shadcn/ui, TanStack Query, Zustand, Serwist (PWA / service worker), Dexie (IndexedDB)
-- `apps/api` — NestJS (TypeScript), REST + WebSocket gateway for chat, BullMQ workers
+- `apps/api` — Fastify 5 (TypeScript), REST under `/v1`; WebSocket gateway for chat and BullMQ workers still to come. Built on `fuelio-backend`'s proven infrastructure rather than scaffolded from scratch; PLAN.md §9 always treated the framework as swappable.
 - `packages/engine` — pure TypeScript nutrition math (BMR, TDEE, goal adjustment, macro split) and the 3-tier meal solver. No I/O, no framework imports, 100% unit-tested. Shared by web (offline) and api.
 - `packages/data` — seed content, no I/O: regional recipe pools (PK, GB) with per-serving cost, region/currency definitions, and a seed food table stored per 100 g. Depends on `engine` for types; `engine` must never depend on it. Replaced source by source as the real DB and importers land.
-- `packages/db` — Prisma schema + migrations, PostgreSQL 16 with pgvector and pg_trgm
+- `packages/db` — Prisma schema + migrations, PostgreSQL 16 with pg_trgm. pgvector is deferred until the LLM work needs embeddings; it would mean leaving the `postgres:16-alpine` image.
 - `packages/ui` — shared components; `packages/i18n` — translations
 - Redis (cache, rate limits, BullMQ), Cloudflare R2 (opt-in photos), Auth.js (magic link + Google/Apple; guest mode first)
 - On-device ML in the browser: MediaPipe Pose / TF.js MoveNet, ONNX Runtime Web (BMI model), ZXing-wasm (barcodes). Photos never leave the device by default.
@@ -40,18 +40,23 @@ Working now:
 
 - `pnpm install`
 - `pnpm dev` — web on :3000
-- `pnpm test` — Vitest across packages (97 tests)
+- `pnpm test` — 188 tests (63 engine, 37 data, 88 api). The API suite needs a database and skips with a notice when `TEST_DATABASE_URL` is unset.
 - `pnpm typecheck` / `pnpm build`
 - `pnpm --filter @nutrifree/web build && pnpm --filter @nutrifree/web start` — production build, the only way to exercise the service worker (Serwist is disabled in dev)
+- `docker compose up -d` — local Postgres 16 + Redis 7. **Broken on this machine:** the `docker-compose` on PATH is v1.29.2 under Python 3.14, which removed the `pipes` module it imports. `apps/api/README.md` has the two `podman run` commands to use instead.
+- `pnpm db:migrate` / `pnpm db:seed` / `pnpm db:reset`
+- `pnpm api:dev` — API on :4000; `pnpm api:test` — the API suite, insisting on a database
 
 Not built yet:
 
-- `pnpm db:migrate` / `pnpm db:seed`
 - `pnpm import:usda` / `pnpm import:off` — food database ingestion
-- `docker compose up -d` — local Postgres (pgvector) + Redis
 
 ## Current phase
 
-Phase 1 MVP, web-first. Done: monorepo, `packages/engine` (+60 tests), `packages/data` (+37 tests), and `apps/web` — scripted chat onboarding, targets, three budget-tiered plans for PK and GB, shopping list, the four guides, text food logging, weekly weigh-in, PWA shell that works offline.
+Phase 1 MVP, web-first. Done: monorepo, `packages/engine` (+63 tests), `packages/data` (+37 tests), `apps/web` — scripted chat onboarding, targets, three budget-tiered plans for PK and GB, shopping list, the four guides, text food logging, weekly weigh-in, PWA shell that works offline — and `apps/api` + `packages/db` (+88 HTTP-level tests): guest and registered auth with per-device sessions and refresh-token reuse detection, profile, targets, plans and swap, logs, pg_trgm food search, weigh-ins, GDPR export/delete with a consent log.
 
-Not built yet: `apps/api`, `packages/db`, the USDA/Open Food Facts import, barcode and photo logging, the body scan, auth, i18n. The engine already runs client-side, so adding the API is a matter of moving the same calls server-side — not a rewrite.
+Not built yet: wiring `apps/web` to the API (deliberately a separate step, so the UI redesign and the API are never half-merged into each other), the USDA/Open Food Facts import, barcode and photo logging, the body scan, the LLM coach and `WS /v1/chat`, i18n.
+
+Two rules the API is built around, and must stay built around:
+- **Every number comes from `packages/engine`.** The API never computes a target a second way; `apps/api/tests/engineParity.test.ts` asserts its answers equal the engine's exactly, which is what the offline client shows.
+- **The app works with no account.** The server is sync and durability, never a gate. Guests are real users who upgrade in place, and writes take an idempotency key so offline retries are safe.

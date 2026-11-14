@@ -134,15 +134,15 @@ Other features: water tracker + push reminders; optional fasting timer; grocery 
 
 ## 9. Tech stack
 
-**Next.js 15 (App Router) + NestJS API + PostgreSQL (pgvector, pg_trgm) + Redis + R2.** One language end to end; backend scales independently; one DB for relational, text search and embeddings.
+**Next.js 15 (App Router) + Fastify API + PostgreSQL (pg_trgm; pgvector deferred) + Redis + R2.** One language end to end; backend scales independently; one DB for relational, text search and embeddings.
 
 | Layer | Pick |
 | --- | --- |
 | Front end | Next.js 15, React 19, TS, Tailwind + shadcn/ui, TanStack Query, Zustand |
 | PWA | Serwist, Dexie (IndexedDB), Web Push, Web Share, getUserMedia |
 | On-device ML | TF.js / MediaPipe Tasks, ONNX Runtime Web, ZXing-wasm |
-| API | NestJS, REST + WebSocket gateway (alt: FastAPI if Python preferred) |
-| DB | PostgreSQL 16 + pgvector + pg_trgm; Prisma or Drizzle |
+| API | Fastify 5, REST under `/v1`; WebSocket gateway to come. Chosen over NestJS to reuse `fuelio-backend`'s tested infrastructure (zod-validated env, `buildApp()`/`.inject()` test harness, error taxonomy) rather than re-deriving it. |
+| DB | PostgreSQL 16 + pg_trgm, Prisma. pgvector deferred to the LLM work: it needs the `pgvector/pgvector:pg16` image and nothing needs embeddings yet. |
 | Cache/queues | Redis (Upstash or self-hosted) + BullMQ |
 | Storage | Cloudflare R2 (no egress fees) |
 | Auth | Auth.js — magic link + Google/Apple; guest mode first |

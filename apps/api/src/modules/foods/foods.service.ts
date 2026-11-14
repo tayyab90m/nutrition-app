@@ -1,0 +1,126 @@
+import type { FastifyInstance } from "fastify";
+import { NUTRIENT } from "@nutrifree/db";
+import { NotFoundError } from "../../utils/errors";
+
+export interface PublicFood {
+  id: string;
+  name: string;
+  aliases: string[];
+  source: string;
+  brand: string | null;
+  barcode: string | null;
+  per100g: { kcal: number; proteinG: number; fatG: number; carbsG: number };
+  portions: { label: string; grams: number }[];
+}
+
+interface FoodRow {
+  id: string;
+  canonicalName: string;
+  aliases: string[];
+  source: string;
+  brand: string | null;
+  barcode: string | null;
+  nutrients: { nutrientId: number; amountPer100g: number }[];
+  portions: { label: string; grams: number }[];
+}
+
+const INCLUDE = {
+  nutrients: { select: { nutrientId: true, amountPer100g: true } },
+  portions: { select: { label: true, grams: true }, orderBy: { grams: "asc" } },
+} as const;
+
+/** Amounts are stored per 100 g against USDA nutrient ids (CLAUDE.md). */
+function toPublicFood(row: FoodRow): PublicFood {
+  const amount = (nutrientId: number) =>
+    row.nutrients.find((n) => n.nutrientId === nutrientId)?.amountPer100g ?? 0;
+
+  return {
+    id: row.id,
+    name: row.canonicalName,
+    aliases: row.aliases,
+    source: row.source,
+    brand: row.brand,
+    barcode: row.barcode,
+    per100g: {
+      kcal: amount(NUTRIENT.kcal),
+      proteinG: amount(NUTRIENT.proteinG),
+      fatG: amount(NUTRIENT.fatG),
+      carbsG: amount(NUTRIENT.carbsG),
+    },
+    portions: row.portions.map((portion) => ({
+      label: portion.label,
+      grams: portion.grams,
+    })),
+  };
+}
+
+export function buildFoodsService(fastify: FastifyInstance) {
+  const { prisma } = fastify;
+
+  /**
+   * Trigram search over the canonical name, with an alias match as a fallback.
+   * pg_trgm gets "chiken" to "Chicken breast, cooked" without a separate
+   * search service; the GIN index is created by the first migration.
+   */
+  async function search(query: string, limit: number): Promise<PublicFood[]> {
+    const term = query.trim();
+    if (term.length === 0) return [];
+
+    // Word similarity, not whole-string similarity: the query is compared
+    // against the best-matching run of words in the name, so "chiken" scores
+    // 0.5 against "Chicken breast, cooked" where plain `similarity` scores
+    // 0.22 and finds nothing.
+    //
+    // `<%` comes first because it is the form the GIN index can serve, but its
+    // threshold is 0.6 by default, which a six-letter typo does not clear. The
+    // explicit `>= 0.4` is the one that actually catches those; it means a
+    // sequential scan, which is fine over a seed table and is the thing to
+    // revisit when the USDA import makes this table large.
+    const matches = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT id
+      FROM foods
+      WHERE ${term} <% "canonicalName"
+         OR word_similarity(${term}, "canonicalName") >= 0.4
+         OR "canonicalName" ILIKE ${"%" + term + "%"}
+         OR EXISTS (
+              SELECT 1 FROM unnest(aliases) AS alias
+              WHERE alias ILIKE ${"%" + term + "%"}
+                 OR ${term} <% alias
+            )
+      ORDER BY
+        word_similarity(${term}, "canonicalName") DESC,
+        "canonicalName" ASC
+      LIMIT ${limit}
+    `;
+
+    if (matches.length === 0) return [];
+    const ids = matches.map((row) => row.id);
+    const rows = await prisma.food.findMany({
+      where: { id: { in: ids } },
+      include: INCLUDE,
+    });
+    // Keep the ranking the query produced.
+    const byRowId = new Map(rows.map((row) => [row.id, row]));
+    return ids
+      .map((id) => byRowId.get(id))
+      .filter((row): row is (typeof rows)[number] => row !== undefined)
+      .map(toPublicFood);
+  }
+
+  async function byId(id: string): Promise<PublicFood> {
+    const row = await prisma.food.findUnique({ where: { id }, include: INCLUDE });
+    if (!row) throw new NotFoundError("Food not found", "not-found");
+    return toPublicFood(row);
+  }
+
+  async function byBarcode(barcode: string): Promise<PublicFood> {
+    const row = await prisma.food.findUnique({
+      where: { barcode },
+      include: INCLUDE,
+    });
+    if (!row) throw new NotFoundError("No food with that barcode", "not-found");
+    return toPublicFood(row);
+  }
+
+  return { search, byId, byBarcode };
+}

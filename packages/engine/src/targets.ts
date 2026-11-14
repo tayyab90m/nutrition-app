@@ -251,3 +251,27 @@ function roundTo(value: number, step: number): number {
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
+
+/**
+ * Rebuild a full `Targets` around a calorie figure that `adaptKcal` changed.
+ *
+ * The weekly check only moves calories; everything that follows from calories
+ * — the macro split and the fibre target — has to move with it. Callers must
+ * not do that arithmetic themselves: the server and the offline client both
+ * come here, so a target recorded after an adaptation is still an engine
+ * number and still matches what the client would show.
+ */
+export function targetsForKcal(profile: Profile, kcal: number): Targets {
+  const base = computeTargets(profile);
+  const floor = KCAL_FLOOR[profile.sex];
+  const applied = roundTo(Math.max(kcal, floor), 10);
+  const macros = splitMacros(applied, profile);
+
+  return {
+    ...base,
+    kcal: applied,
+    ...macros,
+    fibreG: Math.round((applied / 1000) * FIBRE_G_PER_1000_KCAL),
+    flooredToMinimum: kcal < floor || base.flooredToMinimum,
+  };
+}

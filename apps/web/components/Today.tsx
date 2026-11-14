@@ -1,31 +1,29 @@
 "use client";
 
-import { formatMoney } from "@nutrifree/data";
 import Link from "next/link";
 import { useMemo } from "react";
 import { useDerived } from "@/lib/derive";
-import { useDraft, useStore, todayIso } from "@/lib/store";
+import { todayIso, useDraft, useStore } from "@/lib/store";
 import { LogFood } from "./LogFood";
 import { CalorieRing, MacroBar } from "./Rings";
 import { NumbersCard } from "./NumbersCard";
 import { SafetyCard, SafetyNotes } from "./SafetyCard";
-import { Button, Card, EmptyState, Pill, SectionTitle } from "./ui";
+import { Button, Card, Eyebrow, SectionTitle } from "./ui";
 
 /** The daily loop: where you stand today, and the quickest way to log a meal. */
 export function Today() {
   const draft = useDraft();
   const derived = useDerived();
   const date = todayIso();
-  // Select the stable array and filter outside the selector: returning a fresh
-  // array from a zustand selector gives useSyncExternalStore a new snapshot on
-  // every render, which React treats as an endless update loop.
+  // Select the stable array and filter outside the selector: a fresh array from
+  // a zustand selector gives useSyncExternalStore a new snapshot every render,
+  // which React treats as an endless update loop.
   const allLogs = useStore((s) => s.logs);
   const logs = useMemo(
     () => allLogs.filter((l) => l.date === date),
     [allLogs, date],
   );
   const removeLog = useStore((s) => s.removeLog);
-  const tier = useStore((s) => s.tier);
 
   const eaten = logs.reduce(
     (acc, log) => ({
@@ -41,44 +39,48 @@ export function Today() {
 
   if (derived.safety?.blockPrescription) {
     return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{greeting}</h1>
+      <div className="space-y-5">
+        <h1 className="font-display text-3xl font-semibold">{greeting}</h1>
         <SafetyCard safety={derived.safety} />
       </div>
     );
   }
 
-  const { targets, plans } = derived;
+  const { targets, day } = derived;
   if (!targets) {
     return (
-      <EmptyState
-        title="Let's finish setting you up"
-        body="A few more answers and I can work out your numbers."
-        action={
+      <Card className="text-center">
+        <p className="font-display font-semibold">Let&apos;s finish setting you up</p>
+        <p className="mx-auto mt-2 max-w-xs text-sm text-ink-soft">
+          A few more answers and I can work out your numbers.
+        </p>
+        <div className="mt-5">
           <Link href="/me">
             <Button>Continue</Button>
           </Link>
-        }
-      />
+        </div>
+      </Card>
     );
   }
 
-  const plan = plans?.[tier];
+  const nextMeal = day?.meals.find(
+    (meal) => !logs.some((log) => log.label === meal.recipe.name),
+  );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{greeting}</h1>
-        <p className="text-sm text-ink-soft">
+        <h1 className="font-display text-3xl font-semibold">{greeting}</h1>
+        <p className="mt-1 text-sm text-ink-soft">
           {logs.length === 0
             ? "Nothing logged yet today."
             : `${logs.length} ${logs.length === 1 ? "item" : "items"} logged today.`}
         </p>
       </header>
 
-      <Card className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+      <Card className="flex flex-col items-center gap-6">
         <CalorieRing eaten={eaten.kcal} target={targets.kcal} />
-        <div className="w-full flex-1 space-y-3">
+        <div className="w-full space-y-3.5">
           <MacroBar
             label="Protein"
             eaten={eaten.proteinG}
@@ -86,21 +88,44 @@ export function Today() {
             colorVar="var(--c-protein)"
           />
           <MacroBar
-            label="Fat"
-            eaten={eaten.fatG}
-            target={targets.fatG}
-            colorVar="var(--c-fat)"
-          />
-          <MacroBar
             label="Carbs"
             eaten={eaten.carbsG}
             target={targets.carbsG}
             colorVar="var(--c-carbs)"
           />
+          <MacroBar
+            label="Fat"
+            eaten={eaten.fatG}
+            target={targets.fatG}
+            colorVar="var(--c-fat)"
+          />
         </div>
       </Card>
 
-      <SafetyNotes safety={derived.safety ?? { blockPrescription: false, reasons: [], notes: [] }} />
+      <SafetyNotes
+        safety={
+          derived.safety ?? { blockPrescription: false, reasons: [], notes: [] }
+        }
+      />
+
+      {nextMeal ? (
+        <Card>
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <Eyebrow>Up next · {nextMeal.slot}</Eyebrow>
+              <p className="font-display mt-1 truncate text-base font-medium">
+                {nextMeal.recipe.name}
+              </p>
+              <p className="tnum mt-1 text-sm text-ink-soft">
+                {nextMeal.kcal} kcal · {nextMeal.proteinG} g protein
+              </p>
+            </div>
+            <Link href="/meals">
+              <Button variant="secondary" className="whitespace-nowrap">See all</Button>
+            </Link>
+          </div>
+        </Card>
+      ) : null}
 
       <LogFood />
 
@@ -109,10 +134,12 @@ export function Today() {
           <SectionTitle>Today</SectionTitle>
           <ul className="divide-y divide-border">
             {logs.map((log) => (
-              <li key={log.id} className="flex items-center gap-3 py-2.5">
-                <span className="flex-1">
-                  <span className="block text-sm font-medium">{log.label}</span>
-                  <span className="block text-xs text-ink-faint tabular-nums">
+              <li key={log.id} className="flex items-center gap-3 py-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">
+                    {log.label}
+                  </span>
+                  <span className="tnum block text-xs text-ink-faint">
                     {log.grams} g · {log.kcal} kcal · {log.proteinG} g protein
                   </span>
                 </span>
@@ -120,7 +147,7 @@ export function Today() {
                   type="button"
                   onClick={() => removeLog(log.id)}
                   aria-label={`Remove ${log.label}`}
-                  className="rounded-lg px-2 py-1 text-sm text-ink-faint hover:text-danger"
+                  className="rounded-lg px-2 py-1 text-sm text-ink-faint transition hover:text-danger"
                 >
                   Remove
                 </button>
@@ -131,37 +158,6 @@ export function Today() {
       ) : null}
 
       <NumbersCard derived={derived} />
-
-      {plan ? (
-        <Card>
-          <SectionTitle hint={`${plan.totals.kcal} kcal · ${plan.totals.proteinG} g protein`}>
-            Today's {tier} plan
-          </SectionTitle>
-          <ul className="space-y-1.5 text-sm">
-            {plan.meals.map((meal) => (
-              <li key={meal.slot} className="flex justify-between gap-3">
-                <span className="text-ink-soft capitalize">{meal.slot}</span>
-                <span className="text-right font-medium">{meal.recipe.name}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-3 flex items-center justify-between">
-            <Pill tone="brand">
-              {formatMoney(plan.dailyCost, derived.region)} a day
-            </Pill>
-            <Link
-              href="/plan"
-              className="text-sm font-semibold text-brand underline-offset-2 hover:underline"
-            >
-              See all three plans
-            </Link>
-          </div>
-        </Card>
-      ) : derived.planProblem ? (
-        <Card className="border-accent/40">
-          <p className="text-sm leading-relaxed">{derived.planProblem}</p>
-        </Card>
-      ) : null}
     </div>
   );
 }

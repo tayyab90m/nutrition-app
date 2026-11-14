@@ -31,7 +31,6 @@ export interface Draft {
   pregnantOrBreastfeeding?: boolean;
   eatingDisorderHistory?: boolean;
   diabetic?: boolean;
-  dailyBudget?: number;
 }
 
 export type StepInput =
@@ -152,7 +151,7 @@ export const STEPS: Step[] = [
       draft.name
         ? `Good to meet you, ${draft.name}. Which country are you shopping in?`
         : "Which country are you shopping in?",
-    note: () => "This sets the food prices and the currency for your plans.",
+    note: () => "This sets which dishes and staples I plan your meals from.",
     input: () => ({
       kind: "chips",
       options: Object.values(REGIONS).map((region) => ({
@@ -325,32 +324,6 @@ export const STEPS: Step[] = [
       return picked
         .map((p) => HEALTH_OPTIONS.find((o) => o.value === p)?.label ?? p)
         .join(", ");
-    },
-  },
-  {
-    id: "budget",
-    when: (draft) => draft.goal !== undefined,
-    prompt: () => "What can you spend on food, per day, for yourself?",
-    note: () =>
-      "I'll build three plans around this: a cheaper one, one at your budget, and one for when there's room.",
-    input: (draft) => {
-      const region = regionOf(draft.region);
-      return {
-        kind: "slider",
-        min: region.budgetRange.min,
-        max: region.budgetRange.max,
-        step: region.budgetRange.step,
-        initial: region.defaultDailyBudget,
-        suffix: region.currency,
-      };
-    },
-    apply: (draft, value) => {
-      const budget = asNumber(value);
-      if (budget) draft.dailyBudget = budget;
-    },
-    answerLabel: (value, draft) => {
-      const region = regionOf(draft.region);
-      return `${region.symbol}${asNumber(value) ?? region.defaultDailyBudget} a day`;
     },
   },
 ];

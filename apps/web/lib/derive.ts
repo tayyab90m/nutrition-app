@@ -9,13 +9,13 @@ import {
   estimateBodyFatPct,
   healthyWeightRangeKg,
   NoFeasiblePlanError,
-  solveAllTiers,
+  solveDayPlan,
+  THREE_MEAL_SHARE,
   type BmiClass,
   type DayPlan,
   type Profile,
   type SafetyAssessment,
   type Targets,
-  type Tier,
 } from "@nutrifree/engine";
 import { useMemo } from "react";
 import { profileOf, type Draft } from "./onboarding";
@@ -31,9 +31,10 @@ export interface Derived {
   bmiClass?: BmiClass;
   bodyFat?: { min: number; max: number; mid: number };
   healthyWeight?: { min: number; max: number };
-  plans?: Record<Tier, DayPlan>;
-  /** Set when no plan could be built under the user's rules. */
-  planProblem?: string;
+  /** Breakfast, lunch and dinner for today. */
+  day?: DayPlan;
+  /** Set when no meals could be found under the user's rules. */
+  mealProblem?: string;
 }
 
 /**
@@ -70,21 +71,23 @@ export function derive(
   };
 
   try {
-    const plans = solveAllTiers({
+    // No tier and no budget: meals are chosen for the body and the goal, and
+    // every dish the user can eat competes on nutrition alone.
+    const day = solveDayPlan({
       pool: recipesForRegion(region.code),
       targets,
       region: region.code,
       dietary,
-      dailyBudget: draft.dailyBudget,
+      slots: THREE_MEAL_SHARE,
       seed: options.seed,
     });
-    return { ...shared, targets, plans };
+    return { ...shared, targets, day };
   } catch (error) {
     const problem =
       error instanceof NoFeasiblePlanError
-        ? `I don't have enough ${region.name} recipes for those rules yet — especially ${error.slot}. Try loosening one restriction, or help us add dishes.`
-        : "Something went wrong building your plans.";
-    return { ...shared, targets, planProblem: problem };
+        ? `I've run out of ${region.name} dishes that fit your rules — there's nothing left for ${error.slot}. Put a skipped meal back, or loosen one restriction.`
+        : "Something went wrong picking your meals.";
+    return { ...shared, targets, mealProblem: problem };
   }
 }
 

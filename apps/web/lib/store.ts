@@ -1,7 +1,6 @@
 "use client";
 
 import { DEFAULT_REGION, guessRegion } from "@nutrifree/data";
-import type { Tier } from "@nutrifree/engine";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -34,7 +33,6 @@ export interface WeighIn {
 interface NutriState {
   answers: AnswerMap;
   region: string;
-  tier: Tier;
   /** Stable per install, so plans are the same every time they are opened. */
   seed: string;
   logs: FoodLogEntry[];
@@ -45,7 +43,6 @@ interface NutriState {
   answer: (stepId: string, value: AnswerValue) => void;
   undoLast: () => void;
   resetOnboarding: () => void;
-  setTier: (tier: Tier) => void;
   addLog: (entry: Omit<FoodLogEntry, "id" | "date"> & { date?: string }) => void;
   removeLog: (id: string) => void;
   addWeighIn: (weightKg: number) => void;
@@ -68,7 +65,6 @@ export const useStore = create<NutriState>()(
     (set, get) => ({
       answers: {},
       region: DEFAULT_REGION,
-      tier: "medium",
       seed: newId(),
       logs: [],
       weighIns: [],
@@ -108,8 +104,6 @@ export const useStore = create<NutriState>()(
           excludedRecipeIds: [],
           seed: newId(),
         }),
-
-      setTier: (tier) => set({ tier }),
 
       addLog: (entry) =>
         set((state) => ({

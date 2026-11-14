@@ -7,7 +7,7 @@ export function Card({
 }: ComponentProps<"section">) {
   return (
     <section
-      className={`rounded-2xl border border-border bg-surface p-4 ${className}`}
+      className={`rounded-[1.375rem] border border-border bg-surface p-5 ${className}`}
       {...rest}
     >
       {children}
@@ -23,15 +23,34 @@ export function SectionTitle({
   hint?: ReactNode;
 }) {
   return (
-    <div className="mb-3">
-      <h2 className="text-lg font-semibold tracking-tight">{children}</h2>
-      {hint ? <p className="mt-0.5 text-sm text-ink-soft">{hint}</p> : null}
+    <div className="mb-4">
+      <h2 className="font-display text-lg font-semibold">{children}</h2>
+      {hint ? (
+        <p className="mt-1 text-sm leading-relaxed text-ink-soft">{hint}</p>
+      ) : null}
     </div>
   );
 }
 
+/** Small all-caps label. Used above a number or a meal slot. */
+export function Eyebrow({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <p
+      className={`text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-ink-faint ${className}`}
+    >
+      {children}
+    </p>
+  );
+}
+
 type ButtonProps = ComponentProps<"button"> & {
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   full?: boolean;
 };
 
@@ -43,15 +62,16 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const styles = {
-    primary: "bg-brand text-brand-ink hover:opacity-90",
+    primary: "bg-brand text-brand-ink font-bold hover:brightness-110",
     secondary:
-      "bg-surface-2 text-ink border border-border hover:border-ink-faint",
+      "bg-surface-2 text-ink border border-border hover:border-border-strong",
     ghost: "text-ink-soft hover:text-ink",
+    danger: "bg-danger-soft text-danger border border-danger-border",
   }[variant];
 
   return (
     <button
-      className={`min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${styles} ${
+      className={`min-h-12 rounded-2xl px-5 text-[0.9375rem] font-semibold transition ${styles} ${
         full ? "w-full" : ""
       } ${className}`}
       {...rest}
@@ -71,10 +91,10 @@ export function Chip({
     <button
       type="button"
       aria-pressed={selected}
-      className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition ${
+      className={`min-h-12 rounded-full border px-4 text-sm font-medium transition ${
         selected
-          ? "border-brand bg-brand text-brand-ink"
-          : "border-border bg-surface text-ink hover:border-ink-faint"
+          ? "border-brand bg-brand text-brand-ink font-semibold"
+          : "border-border bg-surface-2 text-ink hover:border-border-strong"
       } ${className}`}
       {...rest}
     >
@@ -92,51 +112,16 @@ export function Pill({
 }) {
   const styles = {
     neutral: "bg-surface-2 text-ink-soft",
-    brand: "bg-brand-soft text-brand",
-    accent: "bg-accent-soft text-accent",
-    danger: "bg-danger-soft text-danger",
+    brand: "bg-brand-soft text-brand border border-brand-border",
+    accent: "bg-accent-soft text-accent border border-accent-border",
+    danger: "bg-danger-soft text-danger border border-danger-border",
   }[tone];
   return (
-    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${styles}`}>
+    <span
+      className={`rounded-full px-3 py-1.5 text-xs font-semibold ${styles}`}
+    >
       {children}
     </span>
-  );
-}
-
-/** A number with a tap-to-explain line underneath. */
-export function Stat({
-  label,
-  value,
-  unit,
-  explanation,
-}: {
-  label: string;
-  value: string | number;
-  unit?: string;
-  explanation?: string;
-}) {
-  return (
-    <details className="group rounded-xl bg-surface-2 p-3">
-      <summary className="cursor-pointer list-none">
-        <span className="block text-xs font-medium uppercase tracking-wide text-ink-faint">
-          {label}
-        </span>
-        <span className="mt-0.5 block text-xl font-semibold tabular-nums">
-          {value}
-          {unit ? (
-            <span className="ml-1 text-sm font-medium text-ink-soft">{unit}</span>
-          ) : null}
-        </span>
-        {explanation ? (
-          <span className="mt-1 block text-xs text-ink-faint group-open:hidden">
-            Why this number?
-          </span>
-        ) : null}
-      </summary>
-      {explanation ? (
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">{explanation}</p>
-      ) : null}
-    </details>
   );
 }
 
@@ -151,9 +136,30 @@ export function EmptyState({
 }) {
   return (
     <Card className="text-center">
-      <p className="font-semibold">{title}</p>
-      <p className="mx-auto mt-1 max-w-xs text-sm text-ink-soft">{body}</p>
-      {action ? <div className="mt-4">{action}</div> : null}
+      <p className="font-display text-base font-semibold">{title}</p>
+      <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ink-soft">
+        {body}
+      </p>
+      {action ? <div className="mt-5">{action}</div> : null}
     </Card>
+  );
+}
+
+export function SwapIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 8h13l-3.5-3.5" />
+      <path d="M21 16H8l3.5 3.5" />
+    </svg>
   );
 }

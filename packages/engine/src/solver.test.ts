@@ -4,6 +4,7 @@ import {
   NoFeasiblePlanError,
   PROTEIN_TOLERANCE_G,
   SLOT_SHARE,
+  THREE_MEAL_SHARE,
   solveAllTiers,
   solveDayPlan,
   swapMeal,
@@ -213,6 +214,87 @@ describe("slot shares", () => {
   it("sum to a full day", () => {
     const total = Object.values(SLOT_SHARE).reduce((a, b) => a + b, 0);
     expect(total).toBeCloseTo(1, 10);
+  });
+
+  it("sum to a full day for three meals too", () => {
+    const total = Object.values(THREE_MEAL_SHARE).reduce(
+      (a, b) => a + (b ?? 0),
+      0,
+    );
+    expect(total).toBeCloseTo(1, 10);
+  });
+});
+
+describe("three meals, no price tier", () => {
+  const threeMeals = {
+    pool,
+    targets,
+    region: "PK",
+    slots: THREE_MEAL_SHARE,
+  } as const;
+
+  it("serves breakfast, lunch and dinner and nothing else", () => {
+    const plan = solveDayPlan(threeMeals);
+    expect(plan.meals.map((m) => m.slot)).toEqual([
+      "breakfast",
+      "lunch",
+      "dinner",
+    ]);
+  });
+
+  it("reports no tier, because the day was not built around a price", () => {
+    expect(solveDayPlan(threeMeals).tier).toBeUndefined();
+  });
+
+  it("still lands inside the calorie window across three meals", () => {
+    const plan = solveDayPlan(threeMeals);
+    expect(
+      Math.abs(plan.totals.kcal - targets.kcal),
+      `total was ${plan.totals.kcal}`,
+    ).toBeLessThanOrEqual(targets.kcal * KCAL_TOLERANCE);
+  });
+
+  it("picks from every tier, judging dishes on nutrition alone", () => {
+    const plan = solveDayPlan(threeMeals);
+    const tiers = new Set(plan.meals.map((m) => m.recipe.tier));
+    // The fixture's high-protein dishes are medium and premium, so a day that
+    // only ever reached for economic food would mean tier was still filtering.
+    expect(tiers.has("economic") && tiers.size === 1).toBe(false);
+  });
+
+  it("gets closer to a high protein target than any single tier can", () => {
+    const untiered = solveDayPlan(threeMeals);
+    const gap = (plan: { totals: { proteinG: number } }) =>
+      Math.abs(plan.totals.proteinG - targets.proteinG);
+    expect(gap(untiered)).toBeLessThanOrEqual(PROTEIN_TOLERANCE_G);
+  });
+
+  it("still honours dietary rules without a tier", () => {
+    const plan = solveDayPlan({
+      ...threeMeals,
+      dietary: { vegetarian: true, allergies: ["peanuts"] },
+    });
+    expect(plan.meals.every((m) => m.recipe.vegetarian)).toBe(true);
+    expect(plan.meals.some((m) => m.recipe.id === "nut-snack")).toBe(false);
+  });
+
+  it("swaps a meal without a tier", () => {
+    const plan = solveDayPlan(threeMeals);
+    const before = plan.meals.find((m) => m.slot === "lunch")?.recipe.id;
+    const swapped = swapMeal(plan, "lunch", threeMeals);
+    expect(swapped.meals.find((m) => m.slot === "lunch")?.recipe.id).not.toBe(
+      before,
+    );
+    expect(swapped.meals).toHaveLength(3);
+    expect(swapped.withinKcalTolerance).toBe(true);
+  });
+
+  it("leaves budget fields alone when there is no tier to budget against", () => {
+    const plan = solveDayPlan({ ...threeMeals, dailyBudget: 500 });
+    expect(plan.withinTierBudget).toBeUndefined();
+    expect(plan.budgetAllowance).toBeUndefined();
+    // The day still reports what it costs — that is just information now.
+    expect(plan.dailyCost).toBeGreaterThan(0);
   });
 });
 

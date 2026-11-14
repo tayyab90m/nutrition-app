@@ -7,7 +7,10 @@ import {
 } from "./recipes";
 import type { DietaryRules, MealSlot, Targets, Tier } from "./types";
 
-/** Share of daily calories per slot. Sums to 1. */
+/** How a day's calories are divided between meals. Each config sums to 1. */
+export type SlotShares = Partial<Record<MealSlot, number>>;
+
+/** Four eating times: three meals and a snack. The engine's default. */
 export const SLOT_SHARE: Record<MealSlot, number> = {
   breakfast: 0.25,
   lunch: 0.325,
@@ -15,7 +18,33 @@ export const SLOT_SHARE: Record<MealSlot, number> = {
   snack: 0.1,
 };
 
+/**
+ * Three meals and nothing else — breakfast, lunch, dinner.
+ *
+ * Lunch and dinner carry more than breakfast because that is how people
+ * actually eat, and because the protein-dense dishes tend to sit there.
+ */
+export const THREE_MEAL_SHARE: SlotShares = {
+  breakfast: 0.3,
+  lunch: 0.35,
+  dinner: 0.35,
+};
+
 const SLOT_ORDER: MealSlot[] = ["breakfast", "lunch", "dinner", "snack"];
+
+function sharesOf(options: SolveOptions): SlotShares {
+  return options.slots ?? SLOT_SHARE;
+}
+
+/** The slots this day uses, in eating order. */
+function slotsOf(options: SolveOptions): MealSlot[] {
+  const shares = sharesOf(options);
+  return SLOT_ORDER.filter((slot) => (shares[slot] ?? 0) > 0);
+}
+
+function slotKcalOf(options: SolveOptions, slot: MealSlot): number {
+  return options.targets.kcal * (sharesOf(options)[slot] ?? 0);
+}
 
 /** Acceptance window from PLAN.md §5: kcal ±5%, protein ±10 g. */
 export const KCAL_TOLERANCE = 0.05;
@@ -58,7 +87,8 @@ export interface ShoppingItem {
 }
 
 export interface DayPlan {
-  tier: Tier;
+  /** Undefined when the day was solved without a price tier. */
+  tier?: Tier;
   region: string;
   currency: string;
   meals: PlannedMeal[];
@@ -89,10 +119,17 @@ export interface DayPlan {
 export interface SolveOptions {
   pool: Recipe[];
   targets: Pick<Targets, "kcal" | "proteinG">;
-  tier: Tier;
+  /**
+   * Restrict the day to a price tier. Leave it out to recommend from every
+   * dish the user can eat, judged on nutrition alone — which is what the app
+   * does now that meals are chosen for the body rather than for a budget.
+   */
+  tier?: Tier;
   region: string;
   dietary?: DietaryRules;
-  /** Stated daily food spend in the region's currency. */
+  /** Which meals make up the day. Defaults to `SLOT_SHARE` (with a snack). */
+  slots?: SlotShares;
+  /** Stated daily food spend in the region's currency. Needs `tier`. */
   dailyBudget?: number;
   /** Any string; the same seed always produces the same plan. */
   seed?: string;
@@ -101,9 +138,13 @@ export interface SolveOptions {
 export class NoFeasiblePlanError extends Error {
   constructor(
     public readonly slot: MealSlot,
-    public readonly tier: Tier,
+    public readonly tier?: Tier,
   ) {
-    super(`No ${tier} recipe available for ${slot} under these rules`);
+    super(
+      tier
+        ? `No ${tier} recipe available for ${slot} under these rules`
+        : `No recipe available for ${slot} under these rules`,
+    );
     this.name = "NoFeasiblePlanError";
   }
 }
@@ -116,20 +157,30 @@ export function solveDayPlan(options: SolveOptions): DayPlan {
   const { targets, tier, region, dietary, seed } = options;
   const eligible = options.pool.filter(
     (r) =>
-      r.region === region && tierAllows(tier, r.tier) && matchesDietary(r, dietary),
+      r.region === region &&
+      (tier === undefined || tierAllows(tier, r.tier)) &&
+      matchesDietary(r, dietary),
   );
 
-  const rand = mulberry32(hash(`${seed ?? "default"}|${tier}|${region}`));
+  const rand = mulberry32(hash(`${seed ?? "default"}|${tier ?? "any"}|${region}`));
   const targetDensity = targets.proteinG / targets.kcal;
   const allowance = budgetAllowance(options);
+  const shares = sharesOf(options);
   const used = new Set<string>();
   const meals: PlannedMeal[] = [];
 
-  for (const slot of SLOT_ORDER) {
-    const slotKcal = targets.kcal * SLOT_SHARE[slot];
-    const candidates = candidatesFor(slot, eligible, tier).filter(
-      (r) => !used.has(r.id),
-    );
+  for (const slot of slotsOf(options)) {
+    const slotKcal = slotKcalOf(options, slot);
+    const unused = (pool: Recipe[]) => pool.filter((r) => !used.has(r.id));
+
+    // Prefer the tier's own mains, but fall back to anything allowed once they
+    // are used up. Without the fallback, adding a dish to a tier could make a
+    // plan impossible — a lunch and dinner dish taken at lunch left dinner with
+    // nothing, and the solver threw rather than reaching for a cheaper tier.
+    let candidates = unused(candidatesFor(slot, eligible, tier));
+    if (candidates.length === 0) {
+      candidates = unused(eligible.filter((r) => r.slots.includes(slot)));
+    }
     if (candidates.length === 0) throw new NoFeasiblePlanError(slot, tier);
 
     const picked = bestCandidate(candidates, {
@@ -137,7 +188,9 @@ export function solveDayPlan(options: SolveOptions): DayPlan {
       targetDensity,
       jitter: rand(),
       slotCostAllowance:
-        allowance === undefined ? undefined : allowance * SLOT_SHARE[slot],
+        allowance === undefined
+          ? undefined
+          : allowance * (shares[slot] ?? 0),
     });
     used.add(picked.id);
     meals.push(portion(picked, slot, slotKcal));
@@ -181,10 +234,11 @@ export function solveDayPlan(options: SolveOptions): DayPlan {
 function candidatesFor(
   slot: MealSlot,
   eligible: Recipe[],
-  tier: Tier,
+  tier: Tier | undefined,
 ): Recipe[] {
   const inSlot = eligible.filter((r) => r.slots.includes(slot));
-  if (tier === "economic") return inSlot;
+  // No tier: every dish the user can eat competes on nutrition alone.
+  if (tier === undefined || tier === "economic") return inSlot;
   if (slot !== "lunch" && slot !== "dinner") return inSlot;
   const ownTier = inSlot.filter((r) => r.tier === tier);
   // Dietary rules can empty a tier's own mains; then anything allowed will do.
@@ -197,6 +251,8 @@ function candidatesFor(
  */
 function budgetAllowance(options: SolveOptions): number | undefined {
   if (!options.dailyBudget || options.dailyBudget <= 0) return undefined;
+  // A budget only means something against a tier's share of it.
+  if (options.tier === undefined) return undefined;
   if (!TIER_BUDGET_IS_CEILING[options.tier]) return undefined;
   return options.dailyBudget * TIER_BUDGET_SHARE[options.tier];
 }
@@ -230,7 +286,7 @@ export function swapMeal(
   const eligible = options.pool.filter(
     (r) =>
       r.region === options.region &&
-      tierAllows(plan.tier, r.tier) &&
+      (plan.tier === undefined || tierAllows(plan.tier, r.tier)) &&
       matchesDietary(r, options.dietary),
   );
   const available = (pool: Recipe[]) =>
@@ -244,30 +300,27 @@ export function swapMeal(
   }
   if (candidates.length === 0) return plan;
 
+  const merged: SolveOptions = { ...options, tier: plan.tier };
   const targetDensity = options.targets.proteinG / options.targets.kcal;
   const rand = mulberry32(hash(`${current.recipe.id}|swap|${slot}`));
-  const allowance = budgetAllowance({ ...options, tier: plan.tier });
+  const allowance = budgetAllowance(merged);
+  const share = sharesOf(merged)[slot] ?? 0;
   const next = bestCandidate(candidates, {
     tier: plan.tier,
     targetDensity,
     jitter: rand(),
-    slotCostAllowance:
-      allowance === undefined ? undefined : allowance * SLOT_SHARE[slot],
+    slotCostAllowance: allowance === undefined ? undefined : allowance * share,
   });
 
-  const slotKcal = options.targets.kcal * SLOT_SHARE[slot];
   const meals = plan.meals.map((m) =>
-    m.slot === slot ? portion(next, slot, slotKcal) : m,
+    m.slot === slot ? portion(next, slot, slotKcalOf(merged, slot)) : m,
   );
 
-  return closeKcalGap(assemble(meals, { ...options, tier: plan.tier }), {
-    ...options,
-    tier: plan.tier,
-  });
+  return closeKcalGap(assemble(meals, merged), merged);
 }
 
 interface ScoringContext {
-  tier: Tier;
+  tier: Tier | undefined;
   targetDensity: number;
   jitter: number;
   /** Share of the tier's daily allowance this slot may use, when known. */
@@ -299,6 +352,14 @@ function scoreRecipe(
   const density = recipe.perServing.proteinG / Math.max(1, recipe.perServing.kcal);
   // 1 when the dish matches the day's protein density, falling off from there.
   const densityFit = 1 - Math.min(1, Math.abs(density - context.targetDensity) / 0.08);
+  const variety = ((context.jitter * 97 + index * 31) % 100) / 100;
+
+  // Without a tier there is no price story to tell: judge the dish on how well
+  // it fits the day's protein density, and let variety break the ties.
+  if (context.tier === undefined) {
+    return densityFit * 0.8 + variety * 0.2;
+  }
+
   const tierAffinity = recipe.tier === context.tier ? 1 : 0.45;
   const tierSpread = tierRank(recipe.tier) / 2;
   // Premium should feel premium; economic should stay cheap.
@@ -308,8 +369,6 @@ function scoreRecipe(
       : context.tier === "premium"
         ? tierSpread
         : 1 - Math.abs(tierSpread - 0.5);
-
-  const variety = ((context.jitter * 97 + index * 31) % 100) / 100;
 
   // The budget is a ceiling, not a race to the bottom: without this penalty a
   // cheap dish would win every tier and premium would stop being premium.
@@ -423,7 +482,7 @@ function reduceCost(
   let best = plan;
 
   for (const meal of plan.meals) {
-    const slotKcal = options.targets.kcal * SLOT_SHARE[meal.slot];
+    const slotKcal = slotKcalOf(options, meal.slot);
     for (const candidate of candidatesFor(meal.slot, eligible, options.tier)) {
       if (inPlan.has(candidate.id)) continue;
       // Compared on the assembled day, not per serving: a dish that is cheap
@@ -462,7 +521,7 @@ function improveProteinFit(
   let bestGap = proteinGap(plan, options);
 
   for (const meal of plan.meals) {
-    const slotKcal = options.targets.kcal * SLOT_SHARE[meal.slot];
+    const slotKcal = slotKcalOf(options, meal.slot);
     for (const candidate of candidatesFor(meal.slot, eligible, options.tier)) {
       if (inPlan.has(candidate.id)) continue;
 

@@ -5,8 +5,7 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/", label: "Coach", icon: ChatIcon },
-  { href: "/plan", label: "Plan", icon: PlateIcon },
-  { href: "/learn", label: "Learn", icon: BookIcon },
+  { href: "/meals", label: "Meals", icon: PlateIcon },
   { href: "/progress", label: "Progress", icon: ChartIcon },
   { href: "/me", label: "Me", icon: PersonIcon },
 ] as const;
@@ -17,7 +16,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/95 backdrop-blur"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="mx-auto flex w-full max-w-screen-sm">
@@ -29,8 +28,10 @@ export function BottomNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${
-                  active ? "text-brand" : "text-ink-faint hover:text-ink-soft"
+                className={`flex min-h-16 flex-col items-center justify-center gap-1.5 text-[0.6875rem] transition-colors ${
+                  active
+                    ? "font-semibold text-brand"
+                    : "font-medium text-ink-faint hover:text-ink-soft"
                 }`}
               >
                 <Icon active={active} />
@@ -50,12 +51,12 @@ interface IconProps {
 
 function base(active?: boolean) {
   return {
-    width: 22,
-    height: 22,
+    width: 21,
+    height: 21,
     viewBox: "0 0 24 24",
     fill: "none",
     stroke: "currentColor",
-    strokeWidth: active ? 2.2 : 1.8,
+    strokeWidth: active ? 2.1 : 1.8,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
     "aria-hidden": true,
@@ -75,15 +76,6 @@ function PlateIcon({ active }: IconProps) {
     <svg {...base(active)}>
       <circle cx="12" cy="12" r="9" />
       <circle cx="12" cy="12" r="4" />
-    </svg>
-  );
-}
-
-function BookIcon({ active }: IconProps) {
-  return (
-    <svg {...base(active)}>
-      <path d="M4 19.5V5a2 2 0 0 1 2-2h13v18H6.5A2.5 2.5 0 0 0 4 19.5Z" />
-      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H19" />
     </svg>
   );
 }

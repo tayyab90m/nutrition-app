@@ -3,6 +3,8 @@ import {
   KCAL_TOLERANCE,
   PROTEIN_TOLERANCE_G,
   solveAllTiers,
+  solveDayPlan,
+  THREE_MEAL_SHARE,
   type Goal,
   type Profile,
   type Tier,
@@ -244,6 +246,74 @@ describe("the real pool solves real targets", () => {
         }
       });
     }
+  }
+});
+
+describe("three meals a day, no price tier", () => {
+  // How the app recommends food now: breakfast, lunch and dinner chosen for the
+  // body and the goal, with no budget dimension at all.
+  for (const code of REGION_CODES) {
+    for (const goal of GOALS) {
+      it(`${code}: hits calories over three meals on a ${goal} plan`, () => {
+        const targets = computeTargets(profileFor(goal));
+        const plan = solveDayPlan({
+          pool: recipesForRegion(code),
+          targets,
+          region: code,
+          slots: THREE_MEAL_SHARE,
+          seed: `${code}-${goal}-three`,
+        });
+
+        expect(plan.meals.map((m) => m.slot)).toEqual([
+          "breakfast",
+          "lunch",
+          "dinner",
+        ]);
+        expect(
+          Math.abs(plan.totals.kcal - targets.kcal),
+          `${code}/${goal}: ${plan.totals.kcal} vs ${targets.kcal}`,
+        ).toBeLessThanOrEqual(targets.kcal * KCAL_TOLERANCE);
+      });
+    }
+
+    for (const rules of [
+      { label: "vegetarian", dietary: { vegetarian: true } },
+      { label: "vegan", dietary: { vegan: true } },
+      { label: "halal", dietary: { halal: true } },
+      { label: "no dairy", dietary: { allergies: ["dairy"] } },
+    ]) {
+      it(`${code}: builds three meals for ${rules.label}`, () => {
+        const targets = computeTargets(profileFor("maintain"));
+        const plan = solveDayPlan({
+          pool: recipesForRegion(code),
+          targets,
+          region: code,
+          dietary: rules.dietary,
+          slots: THREE_MEAL_SHARE,
+          seed: `${code}-${rules.label}-three`,
+        });
+        expect(plan.meals).toHaveLength(3);
+        expect(plan.withinKcalTolerance).toBe(true);
+      });
+    }
+
+    it(`${code}: gets a vegetarian within reach of a high protein target`, () => {
+      // The pool used to strand vegetarians ~60 g short, because every
+      // meat-free main was a pulse dish. High-protein vegetarian mains fixed it.
+      const targets = computeTargets(profileFor("lose"));
+      const plan = solveDayPlan({
+        pool: recipesForRegion(code),
+        targets,
+        region: code,
+        dietary: { vegetarian: true },
+        slots: THREE_MEAL_SHARE,
+        seed: `${code}-veg-protein`,
+      });
+      expect(
+        plan.totals.proteinG,
+        `${code}: only ${plan.totals.proteinG} g of a ${targets.proteinG} g target`,
+      ).toBeGreaterThanOrEqual(targets.proteinG * 0.75);
+    });
   }
 });
 

@@ -1,94 +1,76 @@
 @import "tailwindcss";
 
 /*
- * Light and dark are both first-class: the coach gets used at breakfast and at
- * midnight. Tokens live as CSS variables so `@theme inline` can follow the
- * media query, and every surface has an explicit background.
+ * Calm Dark — dark-first by design, not a dark variant of a light theme.
+ * Deep charcoal ground, mint for anything live or on target, amber for fat and
+ * for "look at this", sky for carbs. Colours that must be told apart differ in
+ * lightness as well as hue, so they survive a colour-blind reader.
  */
 :root {
-  --c-bg: #fbfaf7;
-  --c-surface: #ffffff;
-  --c-surface-2: #f3f1ec;
-  --c-border: #e4e1d9;
-  --c-ink: #1b1d19;
-  --c-ink-soft: #5e635c;
-  --c-ink-faint: #8a8f86;
-  --c-brand: #2f7d4f;
-  --c-brand-ink: #ffffff;
-  --c-brand-soft: #e6f1e9;
-  --c-accent: #b4722a;
-  --c-accent-soft: #fbf0e2;
-  --c-danger: #a33a30;
-  --c-danger-soft: #fbeae8;
-  --c-protein: #2f7d4f;
-  --c-fat: #b4722a;
-  --c-carbs: #3c6f9a;
-}
+  color-scheme: dark;
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --c-bg: #101310;
-    --c-surface: #181c18;
-    --c-surface-2: #212621;
-    --c-border: #2d332d;
-    --c-ink: #eef0ec;
-    --c-ink-soft: #a8aea6;
-    --c-ink-faint: #7b827a;
-    --c-brand: #5aae78;
-    --c-brand-ink: #0d1510;
-    --c-brand-soft: #1d2b22;
-    --c-accent: #d79a52;
-    --c-accent-soft: #2b2318;
-    --c-danger: #e08a80;
-    --c-danger-soft: #2d1b19;
-    --c-protein: #5aae78;
-    --c-fat: #d79a52;
-    --c-carbs: #7aa9d0;
-  }
-}
+  --c-bg: #0e1311;
+  --c-surface: #171f1c;
+  --c-surface-2: #202a26;
+  --c-surface-3: #242f2b;
+  --c-border: #2a3632;
+  --c-border-strong: #38463f;
 
-:root[data-theme="dark"] {
-  --c-bg: #101310;
-  --c-surface: #181c18;
-  --c-surface-2: #212621;
-  --c-border: #2d332d;
-  --c-ink: #eef0ec;
-  --c-ink-soft: #a8aea6;
-  --c-ink-faint: #7b827a;
-  --c-brand: #5aae78;
-  --c-brand-ink: #0d1510;
-  --c-brand-soft: #1d2b22;
-  --c-accent: #d79a52;
-  --c-accent-soft: #2b2318;
-  --c-danger: #e08a80;
-  --c-danger-soft: #2d1b19;
-  --c-protein: #5aae78;
-  --c-fat: #d79a52;
-  --c-carbs: #7aa9d0;
+  --c-ink: #e9f0ec;
+  --c-ink-soft: #9dafa7;
+  --c-ink-faint: #7e918a;
+
+  --c-brand: #5eead4;
+  --c-brand-ink: #06201b;
+  --c-brand-soft: #122320;
+  --c-brand-border: #1c4039;
+
+  --c-accent: #fbbf24;
+  --c-accent-soft: #2a2011;
+  --c-accent-border: #4a3a16;
+
+  --c-danger: #f87171;
+  --c-danger-soft: #2a1514;
+  --c-danger-border: #4a2320;
+
+  --c-protein: #5eead4;
+  --c-carbs: #38bdf8;
+  --c-fat: #fbbf24;
 }
 
 @theme inline {
   --color-bg: var(--c-bg);
   --color-surface: var(--c-surface);
   --color-surface-2: var(--c-surface-2);
+  --color-surface-3: var(--c-surface-3);
   --color-border: var(--c-border);
+  --color-border-strong: var(--c-border-strong);
+
   --color-ink: var(--c-ink);
   --color-ink-soft: var(--c-ink-soft);
   --color-ink-faint: var(--c-ink-faint);
+
   --color-brand: var(--c-brand);
   --color-brand-ink: var(--c-brand-ink);
   --color-brand-soft: var(--c-brand-soft);
+  --color-brand-border: var(--c-brand-border);
+
   --color-accent: var(--c-accent);
   --color-accent-soft: var(--c-accent-soft);
+  --color-accent-border: var(--c-accent-border);
+
   --color-danger: var(--c-danger);
   --color-danger-soft: var(--c-danger-soft);
-  --color-protein: var(--c-protein);
-  --color-fat: var(--c-fat);
-  --color-carbs: var(--c-carbs);
+  --color-danger-border: var(--c-danger-border);
 
-  --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, "Noto Sans", sans-serif;
+  --color-protein: var(--c-protein);
+  --color-carbs: var(--c-carbs);
+  --color-fat: var(--c-fat);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sora), var(--font-inter), ui-sans-serif, sans-serif;
+
+  --radius-card: 1.375rem;
 }
 
 html {
@@ -100,11 +82,20 @@ body {
   background: var(--c-bg);
   color: var(--c-ink);
   font-family: var(--font-sans);
-  /* Room for the fixed bottom nav. */
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* Respect the user's motion preference — WCAG 2.2 AA (PLAN.md §8). */
+/* Display face for the numbers and headings that carry the product. */
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* Figures line up when they change — essential for a counter or a log. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -118,7 +109,7 @@ body {
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -127,30 +118,69 @@ body {
 }
 
 .rise {
-  animation: rise 0.22s ease-out both;
+  animation: rise 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Visible focus for keyboard users, on every interactive element. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--c-brand);
   outline-offset: 2px;
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
 }
 
-/* Range inputs: large enough to use with a thumb. */
+/* The explain sheet: a native dialog, so focus and Escape work for free. */
+dialog.sheet {
+  width: min(100%, 40rem);
+  max-height: 85dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: none;
+  border-top: 1px solid var(--c-border);
+  border-radius: 1.75rem 1.75rem 0 0;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  overflow: auto;
+}
+
+dialog.sheet::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+dialog.sheet[open] {
+  animation: sheet-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 2.5rem;
+  height: 2.75rem;
   background: transparent;
 }
 
 input[type="range"]::-webkit-slider-runnable-track {
   height: 0.5rem;
   border-radius: 999px;
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
+  background: var(--c-surface-3);
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -158,18 +188,17 @@ input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   height: 1.75rem;
   width: 1.75rem;
-  margin-top: -0.65rem;
+  margin-top: -0.625rem;
   border-radius: 999px;
   background: var(--c-brand);
   border: 3px solid var(--c-surface);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  box-shadow: 0 2px 10px rgb(94 234 212 / 0.3);
 }
 
 input[type="range"]::-moz-range-track {
   height: 0.5rem;
   border-radius: 999px;
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
+  background: var(--c-surface-3);
 }
 
 input[type="range"]::-moz-range-thumb {
@@ -178,4 +207,8 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 999px;
   background: var(--c-brand);
   border: 3px solid var(--c-surface);
+}
+
+::placeholder {
+  color: var(--c-ink-faint);
 }

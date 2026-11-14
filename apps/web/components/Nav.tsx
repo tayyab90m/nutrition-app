@@ -11,8 +11,12 @@ const ITEMS = [
   { href: "/me", label: "Me", icon: PersonIcon },
 ] as const;
 
-/** Phone and tablet keep the thumb-reachable bar; desktop gets the sidebar. */
-const BOTTOM_ITEMS = ITEMS.filter((item) => item.href !== "/learn");
+/*
+ * Phone and tablet keep the thumb-reachable bar; desktop gets the sidebar.
+ * Both carry the same five destinations — dropping Guides from the bar left it
+ * unreachable on a phone, which is where most people read.
+ */
+const BOTTOM_ITEMS = ITEMS;
 
 function useIsActive() {
   const pathname = usePathname();

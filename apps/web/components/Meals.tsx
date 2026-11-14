@@ -22,6 +22,7 @@ export function Meals() {
   const excludeRecipe = useStore((s) => s.excludeRecipe);
   const excluded = useStore((s) => s.excludedRecipeIds);
   const clearExclusions = useStore((s) => s.clearExclusions);
+  const reshuffleDay = useStore((s) => s.reshuffleDay);
 
   if (!hydrated) {
     return <div className="h-96 animate-pulse rounded-[1.375rem] bg-surface" />;
@@ -58,6 +59,11 @@ export function Meals() {
             Put back the {excluded.length} I skipped
           </Button>
         ) : null}
+        <Link href="/me">
+          <Button variant="ghost" full>
+            Change my food rules
+          </Button>
+        </Link>
       </div>
     );
   }
@@ -75,10 +81,12 @@ export function Meals() {
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">{rules}</p>
       </header>
 
-      {/* Three meals sit side by side once the screen can hold them. */}
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-start">
+      {/* Three meals sit side by side once the screen can hold them. The cards
+          stretch to a common height and push their footer down, so the Swap
+          buttons line up even when one dish name wraps onto a second line. */}
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {day.meals.map((meal) => (
-          <li key={meal.slot}>
+          <li key={meal.slot} className="h-full">
             <MealCard meal={meal} onSwap={() => excludeRecipe(meal.recipe.id)} />
           </li>
         ))}
@@ -100,8 +108,12 @@ export function Meals() {
         </p>
       ) : null}
 
+      <Button variant="secondary" onClick={reshuffleDay} full>
+        Give me a different day
+      </Button>
+
       {excluded.length > 0 ? (
-        <Button variant="secondary" onClick={clearExclusions} full>
+        <Button variant="ghost" onClick={clearExclusions} full>
           Put back the {excluded.length} {excluded.length === 1 ? "dish" : "dishes"}{" "}
           I skipped
         </Button>
@@ -121,7 +133,7 @@ function MealCard({
   const panelId = `recipe-${meal.slot}`;
 
   return (
-    <Card className="rise">
+    <Card className="rise flex h-full flex-col gap-4">
       {/* The swap control lives in the footer rather than beside the title:
           an icon button there left the dish name about 180px and three lines. */}
       <div className="flex items-start gap-3.5">
@@ -144,7 +156,7 @@ function MealCard({
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
+      <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -166,7 +178,7 @@ function MealCard({
       </div>
 
       {open ? (
-        <div id={panelId} className="mt-3 border-t border-border pt-3">
+        <div id={panelId} className="border-t border-border pt-3">
           <ul className="space-y-1.5 text-sm text-ink-soft">
             {meal.recipe.ingredients.map((ingredient) => (
               <li key={ingredient.name} className="flex justify-between gap-3">

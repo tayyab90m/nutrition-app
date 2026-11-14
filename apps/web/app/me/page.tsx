@@ -69,7 +69,7 @@ export default function MePage() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
-                      {step.id}
+                      {step.label}
                     </p>
                     <p className="truncate font-medium">
                       {step.answerLabel(value, draft)}
@@ -177,7 +177,7 @@ export default function MePage() {
         </p>
         <div className="mt-3">
           <Link href="/scan">
-            <Button variant="ghost">Body scan — what's coming</Button>
+            <Button variant="ghost">Body scan — what&apos;s coming</Button>
           </Link>
         </div>
       </Card>

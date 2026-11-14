@@ -55,6 +55,8 @@ export interface ChoiceOption {
 
 export interface Step {
   id: string;
+  /** Human name for this answer, shown in the profile editor. */
+  label: string;
   /** Only asked when this returns true. */
   when?: (draft: Draft) => boolean;
   prompt: (draft: Draft) => string;
@@ -130,6 +132,7 @@ function asList(value: AnswerValue): string[] {
 export const STEPS: Step[] = [
   {
     id: "name",
+    label: "Name",
     prompt: () => "Hi — I'm your nutrition coach. What should I call you?",
     note: () =>
       "Everything stays on this device. No account, no email, nothing to pay.",
@@ -147,6 +150,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "region",
+    label: "Country",
     prompt: (draft) =>
       draft.name
         ? `Good to meet you, ${draft.name}. Which country are you shopping in?`
@@ -167,6 +171,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "goal",
+    label: "Goal",
     prompt: () => "What are you here to do?",
     input: () => ({ kind: "cards", options: GOAL_OPTIONS }),
     apply: (draft, value) => {
@@ -178,6 +183,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "sex",
+    label: "Sex",
     prompt: () => "Next, a few numbers. Which does your body match?",
     note: () =>
       "The calorie formula needs this — it changes the result by about 166 kcal.",
@@ -196,6 +202,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "age",
+    label: "Age",
     prompt: () => "How old are you?",
     input: () => ({
       kind: "slider",
@@ -213,6 +220,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "height",
+    label: "Height",
     prompt: () => "How tall are you?",
     note: () =>
       "Height is the anchor for everything else, so this one is worth getting right.",
@@ -232,6 +240,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "weight",
+    label: "Weight",
     prompt: () => "And roughly what do you weigh?",
     note: () => "Close is fine. We'll track the 7-day average, not one morning.",
     input: () => ({
@@ -250,6 +259,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "activity",
+    label: "Activity",
     prompt: () => "How much do you move in a normal week?",
     input: () => ({
       kind: "chips",
@@ -272,6 +282,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "dietary",
+    label: "Food rules",
     prompt: () => "Anything I must not put in your plan?",
     note: () => "Pick as many as apply. I treat these as hard rules, not preferences.",
     input: () => ({
@@ -302,6 +313,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "health",
+    label: "Health",
     prompt: () => "Last check — does any of this apply to you?",
     note: () =>
       "If it does, I'll hand you over to a professional instead of setting numbers. That's the safe answer, not a brush-off.",

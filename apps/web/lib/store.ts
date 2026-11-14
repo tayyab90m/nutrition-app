@@ -33,8 +33,10 @@ export interface WeighIn {
 interface NutriState {
   answers: AnswerMap;
   region: string;
-  /** Stable per install, so plans are the same every time they are opened. */
+  /** Stable per install, so meals are the same every time they are opened. */
   seed: string;
+  /** Bumped when the user asks for a different day's meals. */
+  dayNonce: number;
   logs: FoodLogEntry[];
   weighIns: WeighIn[];
   excludedRecipeIds: string[];
@@ -47,6 +49,7 @@ interface NutriState {
   removeLog: (id: string) => void;
   addWeighIn: (weightKg: number) => void;
   excludeRecipe: (recipeId: string) => void;
+  reshuffleDay: () => void;
   clearExclusions: () => void;
   setHydrated: () => void;
 }
@@ -62,10 +65,11 @@ function newId(): string {
 
 export const useStore = create<NutriState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       answers: {},
       region: DEFAULT_REGION,
       seed: newId(),
+      dayNonce: 0,
       logs: [],
       weighIns: [],
       excludedRecipeIds: [],
@@ -74,16 +78,9 @@ export const useStore = create<NutriState>()(
       answer: (stepId, value) =>
         set((state) => {
           const answers = { ...state.answers, [stepId]: value };
-          // Changing the country mid-flow has to move the budget with it.
           const region =
             stepId === "region" && typeof value === "string" ? value : state.region;
-          const next: Partial<NutriState> = { answers, region };
-          if (stepId === "region") {
-            const { budget: _dropped, ...rest } = answers;
-            void _dropped;
-            next.answers = rest;
-          }
-          return next;
+          return { answers, region };
         }),
 
       undoLast: () =>
@@ -103,6 +100,7 @@ export const useStore = create<NutriState>()(
           weighIns: [],
           excludedRecipeIds: [],
           seed: newId(),
+          dayNonce: 0,
         }),
 
       addLog: (entry) =>
@@ -116,6 +114,12 @@ export const useStore = create<NutriState>()(
       removeLog: (id) =>
         set((state) => ({ logs: state.logs.filter((l) => l.id !== id) })),
 
+      /**
+       * A weigh-in also becomes the profile weight. Without this the app kept
+       * telling people to "update your weight in Me and your plans will
+       * follow" — asking them to enter the same number twice, and quietly
+       * computing their targets from whatever they weighed at signup.
+       */
       addWeighIn: (weightKg) =>
         set((state) => {
           const date = todayIso();
@@ -124,6 +128,7 @@ export const useStore = create<NutriState>()(
             weighIns: [...others, { date, weightKg }].sort((a, b) =>
               a.date.localeCompare(b.date),
             ),
+            answers: { ...state.answers, weight: weightKg },
           };
         }),
 
@@ -135,6 +140,8 @@ export const useStore = create<NutriState>()(
         ),
 
       clearExclusions: () => set({ excludedRecipeIds: [] }),
+
+      reshuffleDay: () => set((state) => ({ dayNonce: state.dayNonce + 1 })),
 
       setHydrated: () => set({ hydrated: true }),
     }),

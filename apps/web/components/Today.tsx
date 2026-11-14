@@ -112,6 +112,17 @@ export function Today() {
         }
       />
 
+      {derived.mealProblem ? (
+        <Card className="border-accent-border">
+          <p className="text-sm leading-relaxed">{derived.mealProblem}</p>
+          <div className="mt-4">
+            <Link href="/me">
+              <Button variant="secondary">Change my food rules</Button>
+            </Link>
+          </div>
+        </Card>
+      ) : null}
+
       {nextMeal ? (
         <Card>
           <div className="flex items-center justify-between gap-4">

@@ -10,10 +10,10 @@ export function SafetyCard({ safety }: { safety: SafetyAssessment }) {
   return (
     <Card className="border-accent/40 bg-accent-soft">
       <h2 className="text-lg font-semibold">
-        I'm not going to set numbers for you
+        I&apos;m not going to set numbers for you
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-        Here's why, honestly:
+        Here&apos;s why, honestly:
       </p>
       <ul className="mt-3 space-y-2">
         {safety.reasons.map((reason) => (
@@ -27,7 +27,7 @@ export function SafetyCard({ safety }: { safety: SafetyAssessment }) {
       </ul>
       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
         You can still read the guides — the training, sleep and food-quality
-        advice is good for everyone. What I won't do is hand you a calorie target
+        advice is good for everyone. What I won&apos;t do is hand you a calorie target
         that could do harm.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useDerived } from "@/lib/derive";
 import { useDraft, useHydrated, useStore } from "@/lib/store";
 import { Button, Card, EmptyState, Pill, SectionTitle } from "@/components/ui";
+import { WeightChart } from "@/components/WeightChart";
 
 export default function ProgressPage() {
   const hydrated = useHydrated();
@@ -70,7 +71,7 @@ export default function ProgressPage() {
           className="mt-2"
         />
         <Button onClick={() => addWeighIn(current)} full>
-          Save today's weight
+          Save today&apos;s weight
         </Button>
       </Card>
 
@@ -102,6 +103,12 @@ export default function ProgressPage() {
             ) : null}
           </div>
 
+          {weighIns.length >= 2 ? (
+            <div className="mt-5">
+              <WeightChart weighIns={weighIns} />
+            </div>
+          ) : null}
+
           <ul className="mt-4 divide-y divide-border text-sm">
             {[...weighIns].reverse().map((entry) => (
               <li key={entry.date} className="flex justify-between py-2">
@@ -121,8 +128,7 @@ export default function ProgressPage() {
           <p className="text-sm leading-relaxed">{advice.reason}</p>
           {advice.deltaKcal !== 0 ? (
             <p className="mt-2 text-sm leading-relaxed">
-              Next week, aim for <strong>{advice.kcal} kcal</strong> a day. Update
-              your weight in Me and your plans will follow.
+              Next week, aim for <strong>{advice.kcal} kcal</strong> a day.
             </p>
           ) : null}
         </Card>

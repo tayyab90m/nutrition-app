@@ -43,7 +43,7 @@ export interface Derived {
  */
 export function derive(
   draft: Draft,
-  options: { seed: string; excludedRecipeIds: string[] },
+  options: { seed: string; excludedRecipeIds: string[]; dayNonce: number },
 ): Derived {
   const region = regionOf(draft.region);
   const profile = profileOf(draft);
@@ -79,7 +79,7 @@ export function derive(
       region: region.code,
       dietary,
       slots: THREE_MEAL_SHARE,
-      seed: options.seed,
+      seed: `${options.seed}|${options.dayNonce}`,
     });
     return { ...shared, targets, day };
   } catch (error) {
@@ -95,11 +95,12 @@ export function useDerived(): Derived {
   const draft = useDraft();
   const seed = useStore((s) => s.seed);
   const excludedRecipeIds = useStore((s) => s.excludedRecipeIds);
+  const dayNonce = useStore((s) => s.dayNonce);
 
   return useMemo(
-    () => derive(draft, { seed, excludedRecipeIds }),
+    () => derive(draft, { seed, excludedRecipeIds, dayNonce }),
     // The draft is rebuilt on every render, so depend on its contents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(draft), seed, excludedRecipeIds.join(",")],
+    [JSON.stringify(draft), seed, excludedRecipeIds.join(","), dayNonce],
   );
 }

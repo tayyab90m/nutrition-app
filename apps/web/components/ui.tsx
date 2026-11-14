@@ -62,7 +62,7 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const styles = {
-    primary: "bg-brand text-brand-ink font-bold hover:brightness-110",
+    primary: "bg-action text-action-ink font-bold hover:brightness-125",
     secondary:
       "bg-surface-2 text-ink border border-border hover:border-border-strong",
     ghost: "text-ink-soft hover:text-ink",
@@ -93,7 +93,7 @@ export function Chip({
       aria-pressed={selected}
       className={`min-h-12 rounded-full border px-4 text-sm font-medium transition ${
         selected
-          ? "border-brand bg-brand text-brand-ink font-semibold"
+          ? "border-action bg-action text-action-ink font-semibold"
           : "border-border bg-surface-2 text-ink hover:border-border-strong"
       } ${className}`}
       {...rest}

@@ -23,18 +23,45 @@ export function loadEnv(): void {
 
 export function requireDatabaseUrl(): string {
   const url = process.env.DATABASE_URL;
+
   if (!url) {
-    console.error(
-      [
-        "DATABASE_URL is not set, so there is no database to talk to.",
-        "",
-        "Create a .env at the repo root with, for example:",
-        '  DATABASE_URL="postgresql://nutrifree:nutrifree@localhost:5432/nutrifree?schema=public"',
-        "",
-        "apps/api/.env.example has the full set the API needs.",
-      ].join("\n"),
-    );
-    process.exit(1);
+    fail([
+      "DATABASE_URL is not set, so there is no database to talk to.",
+      "",
+      "Create a .env at the repo root with, for example:",
+      '  DATABASE_URL="postgresql://nutrifree:nutrifree@localhost:5432/nutrifree?schema=public"',
+      "",
+      "apps/api/.env.example has the full set the API needs.",
+    ]);
   }
+
+  // Catch an unsubstituted placeholder before Prisma does. Its own message is
+  // a wasm schema-validation error pointing at schema.prisma, which sends you
+  // looking at the schema rather than at the command you just ran.
+  if (/^<.*>$/.test(url.trim())) {
+    fail([
+      `DATABASE_URL is the literal placeholder ${url.trim()}.`,
+      "",
+      "Replace the whole thing, angle brackets included, with the real",
+      "connection string. To avoid pasting it into a command at all:",
+      "",
+      '  read -rsp "Paste the URL: " U && DATABASE_URL="$U" pnpm db:migrate',
+    ]);
+  }
+
+  if (!/^postgres(ql)?:\/\//.test(url)) {
+    fail([
+      "DATABASE_URL does not look like a Postgres connection string.",
+      `It starts with: ${url.slice(0, 24)}...`,
+      "",
+      "It must begin with postgresql:// or postgres://",
+    ]);
+  }
+
   return url;
+}
+
+function fail(lines: string[]): never {
+  console.error(lines.join("\n"));
+  process.exit(1);
 }

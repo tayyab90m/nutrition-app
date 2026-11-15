@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { FoodLog } from "@nutrifree/db";
 import { NUTRIENT } from "@nutrifree/db";
+import { recipeById, recipeServingGrams } from "@nutrifree/data";
 import { BadRequestError, NotFoundError } from "../../utils/errors";
 import type { LogBody, LogQuery } from "./logs.schema";
 
@@ -13,6 +14,32 @@ export function buildLogsService(fastify: FastifyInstance) {
   const { prisma } = fastify;
 
   async function create(userId: string, body: LogBody) {
+    // A dish from the pool. Its nutrition is already per serving, so this
+    // scales by servings rather than by grams — the weight is recorded too,
+    // summed from the ingredients, so the row reads like any other.
+    if (body.recipeId) {
+      const recipe = recipeById(body.recipeId);
+      if (!recipe) throw new NotFoundError("Recipe not found", "not-found");
+
+      const servings = body.servings ?? 1;
+      const round1 = (value: number) => Math.round(value * 10) / 10;
+
+      return prisma.foodLog.create({
+        data: {
+          userId,
+          name: recipe.name,
+          grams: Math.round(recipeServingGrams(recipe) * servings),
+          kcal: Math.round(recipe.perServing.kcal * servings),
+          proteinG: round1(recipe.perServing.proteinG * servings),
+          fatG: round1(recipe.perServing.fatG * servings),
+          carbsG: round1(recipe.perServing.carbsG * servings),
+          ...(body.slot ? { slot: body.slot } : {}),
+          source: "recipe",
+          ...(body.loggedAt ? { loggedAt: new Date(body.loggedAt) } : {}),
+        },
+      });
+    }
+
     if (body.foodId) {
       const food = await prisma.food.findUnique({
         where: { id: body.foodId },

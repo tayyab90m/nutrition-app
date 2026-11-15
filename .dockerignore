@@ -1,0 +1,35 @@
+# Nothing here belongs in a build context. Without this file, `COPY apps/api
+# apps/api` sweeps in the developer's .env — database URL and all three
+# signing secrets — and bakes it into an image layer, where it survives
+# whatever the host sets at runtime.
+# Anchored to the context root, so the ** forms are what catch apps/api/.env.
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+node_modules
+**/node_modules
+
+# Prisma's generated client is rebuilt inside the image. The host's copy holds
+# a glibc query engine, which is the wrong one for an Alpine base.
+packages/db/generated
+
+.next
+**/.next
+.turbo
+**/.turbo
+dist
+**/dist
+coverage
+**/coverage
+*.tsbuildinfo
+
+.git
+.github
+.claude
+*.log
+
+# Not part of the API image.
+apps/web

@@ -37,6 +37,12 @@
         "^build"
       ],
       "outputs": []
+    },
+    "@nutrifree/db#typecheck": {
+      "dependsOn": [
+        "^build",
+        "@nutrifree/db#build"
+      ]
     }
   }
 }

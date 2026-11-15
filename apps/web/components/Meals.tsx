@@ -19,7 +19,7 @@ export function Meals() {
   const hydrated = useHydrated();
   const draft = useDraft();
   const derived = useDerived();
-  const excludeRecipe = useStore((s) => s.excludeRecipe);
+  const swapSlot = useStore((s) => s.swapSlot);
   const excluded = useStore((s) => s.excludedRecipeIds);
   const clearExclusions = useStore((s) => s.clearExclusions);
   const reshuffleDay = useStore((s) => s.reshuffleDay);
@@ -87,7 +87,10 @@ export function Meals() {
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {day.meals.map((meal) => (
           <li key={meal.slot} className="h-full">
-            <MealCard meal={meal} onSwap={() => excludeRecipe(meal.recipe.id)} />
+            <MealCard
+              meal={meal}
+              onSwap={() => swapSlot(meal.slot, meal.recipe.id)}
+            />
           </li>
         ))}
       </ul>

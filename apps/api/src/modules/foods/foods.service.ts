@@ -1,5 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { NUTRIENT } from "@nutrifree/db";
+import {
+  recipeById,
+  recipeServingGrams,
+  searchRecipes,
+} from "@nutrifree/data";
+import type { Recipe } from "@nutrifree/engine";
 import { NotFoundError } from "../../utils/errors";
 
 export interface PublicFood {
@@ -54,11 +60,57 @@ function toPublicFood(row: FoodRow): PublicFood {
   };
 }
 
+/**
+ * A dish from the recipe pool, shaped for search results.
+ *
+ * Deliberately a different shape from `PublicFood`: a recipe's nutrition is
+ * per *serving*, not per 100 g, so flattening the two into one list would
+ * invite a client to divide by 100 and be silently wrong. `servingGrams` is
+ * there so a portion can still be shown as a weight.
+ */
+export interface PublicRecipe {
+  id: string;
+  name: string;
+  kind: "recipe";
+  cuisine: string;
+  region: string;
+  tier: string;
+  slots: string[];
+  perServing: Recipe["perServing"];
+  servingGrams: number;
+  costPerServing: number;
+  currency: string;
+  vegetarian: boolean;
+  vegan: boolean;
+  halal: boolean;
+  allergens: string[];
+}
+
+export function toPublicRecipe(recipe: Recipe): PublicRecipe {
+  return {
+    id: recipe.id,
+    name: recipe.name,
+    kind: "recipe",
+    cuisine: recipe.cuisine,
+    region: recipe.region,
+    tier: recipe.tier,
+    slots: recipe.slots,
+    perServing: recipe.perServing,
+    servingGrams: recipeServingGrams(recipe),
+    costPerServing: recipe.costPerServing,
+    currency: recipe.currency,
+    vegetarian: recipe.vegetarian,
+    vegan: recipe.vegan,
+    halal: recipe.halal,
+    allergens: recipe.allergens,
+  };
+}
+
 export function buildFoodsService(fastify: FastifyInstance) {
   const { prisma } = fastify;
 
   /**
-   * Trigram search over the canonical name, with an alias match as a fallback.
+   * Trigram search over the canonical name and the aliases together.
    * pg_trgm gets "chiken" to "Chicken breast, cooked" without a separate
    * search service; the GIN index is created by the first migration.
    */
@@ -76,6 +128,22 @@ export function buildFoodsService(fastify: FastifyInstance) {
     // explicit `>= 0.4` is the one that actually catches those; it means a
     // sequential scan, which is fine over a seed table and is the thing to
     // revisit when the USDA import makes this table large.
+    //
+    // Ranking scores the aliases as well as the name and takes the better of
+    // the two. Aliases are where the local names live — "daal", "khajoor",
+    // "anda" — so scoring the canonical name alone ranked "Lentils, cooked"
+    // *below* "Dates" and "Dark chocolate" for the query "daal": those score
+    // 0.4 on stray shared letters, while lentils scores 0 on its name and a
+    // perfect 1 on an alias the ORDER BY never looked at. For a product whose
+    // first launch region is Pakistan, that is the search being wrong in the
+    // language its users actually type.
+    //
+    // The alias floor is 0.5 rather than the names' 0.4, measured against the
+    // seed table: "saalan" scores 0.43 on spinach's "saag" and means curry,
+    // while the typos worth keeping sit above — "khajur"/khajoor 0.57,
+    // "dodh"/doodh 0.57, "palk"/palak 0.60. Dropping the clause entirely and
+    // leaning on `<%` would raise the bar to 0.6 and lose those three, so a
+    // floor it is; 0.5 is the gap between the noise and the real misspellings.
     const matches = await prisma.$queryRaw<{ id: string }[]>`
       SELECT id
       FROM foods
@@ -86,9 +154,17 @@ export function buildFoodsService(fastify: FastifyInstance) {
               SELECT 1 FROM unnest(aliases) AS alias
               WHERE alias ILIKE ${"%" + term + "%"}
                  OR ${term} <% alias
+                 OR word_similarity(${term}, alias) >= 0.5
             )
       ORDER BY
-        word_similarity(${term}, "canonicalName") DESC,
+        GREATEST(
+          word_similarity(${term}, "canonicalName"),
+          COALESCE(
+            (SELECT MAX(word_similarity(${term}, alias))
+             FROM unnest(aliases) AS alias),
+            0
+          )
+        ) DESC,
         "canonicalName" ASC
       LIMIT ${limit}
     `;
@@ -122,5 +198,24 @@ export function buildFoodsService(fastify: FastifyInstance) {
     return toPublicFood(row);
   }
 
-  return { search, byId, byBarcode };
+  /**
+   * The recipe pool, searched in memory. It comes from `@nutrifree/data`, the
+   * same 51 dishes the solver plans from and the client already holds — so a
+   * meal the planner served can be found and logged, which it could not be
+   * before.
+   */
+  function searchRecipePool(
+    query: string,
+    options: { region?: string; limit: number },
+  ): PublicRecipe[] {
+    return searchRecipes(query, options).map(toPublicRecipe);
+  }
+
+  function recipe(id: string): PublicRecipe {
+    const found = recipeById(id);
+    if (!found) throw new NotFoundError("Recipe not found", "not-found");
+    return toPublicRecipe(found);
+  }
+
+  return { search, byId, byBarcode, searchRecipePool, recipe };
 }

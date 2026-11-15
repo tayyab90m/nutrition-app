@@ -36,6 +36,14 @@ function sharesOf(options: SolveOptions): SlotShares {
   return options.slots ?? SLOT_SHARE;
 }
 
+/** Dishes to skip in this slot, as a set for the candidate filter. */
+function avoidFor(
+  options: Pick<SolveOptions, "avoidBySlot">,
+  slot: MealSlot,
+): ReadonlySet<string> {
+  return new Set(options.avoidBySlot?.[slot] ?? []);
+}
+
 /** The slots this day uses, in eating order. */
 function slotsOf(options: SolveOptions): MealSlot[] {
   const shares = sharesOf(options);
@@ -129,6 +137,14 @@ export interface SolveOptions {
   dietary?: DietaryRules;
   /** Which meals make up the day. Defaults to `SLOT_SHARE` (with a snack). */
   slots?: SlotShares;
+  /**
+   * Dishes already served in a slot recently, newest last. They are skipped
+   * so a swap keeps finding something new — until the slot runs out of
+   * dishes, at which point the rotation starts over rather than refusing.
+   *
+   * The engine stays stateless: the caller remembers what it has shown.
+   */
+  avoidBySlot?: Partial<Record<MealSlot, readonly string[]>>;
   /** Stated daily food spend in the region's currency. Needs `tier`. */
   dailyBudget?: number;
   /** Any string; the same seed always produces the same plan. */
@@ -177,7 +193,7 @@ export function solveDayPlan(options: SolveOptions): DayPlan {
     // are used up. Without the fallback, adding a dish to a tier could make a
     // plan impossible — a lunch and dinner dish taken at lunch left dinner with
     // nothing, and the solver threw rather than reaching for a cheaper tier.
-    let candidates = unused(candidatesFor(slot, eligible, tier));
+    let candidates = unused(candidatesFor(slot, eligible, tier, avoidFor(options, slot)));
     if (candidates.length === 0) {
       candidates = unused(eligible.filter((r) => r.slots.includes(slot)));
     }
@@ -235,8 +251,23 @@ function candidatesFor(
   slot: MealSlot,
   eligible: Recipe[],
   tier: Tier | undefined,
+  avoid: ReadonlySet<string> = new Set(),
 ): Recipe[] {
   const inSlot = eligible.filter((r) => r.slots.includes(slot));
+  const tiered = pickTier(slot, inSlot, tier);
+  if (avoid.size === 0) return tiered;
+
+  const fresh = tiered.filter((r) => !avoid.has(r.id));
+  // Every dish this slot has is in the recent list: start the rotation over.
+  // Repeating the oldest dish beats refusing to swap at all.
+  return fresh.length > 0 ? fresh : tiered;
+}
+
+function pickTier(
+  slot: MealSlot,
+  inSlot: Recipe[],
+  tier: Tier | undefined,
+): Recipe[] {
   // No tier: every dish the user can eat competes on nutrition alone.
   if (tier === undefined || tier === "economic") return inSlot;
   if (slot !== "lunch" && slot !== "dinner") return inSlot;
@@ -294,7 +325,9 @@ export function swapMeal(
 
   // A swap is the user saying "not this one". If the tier's own dishes for the
   // slot are used up, a dish from a cheaper tier beats refusing to change it.
-  let candidates = available(candidatesFor(slot, eligible, plan.tier));
+  let candidates = available(
+    candidatesFor(slot, eligible, plan.tier, avoidFor(options, slot)),
+  );
   if (candidates.length === 0) {
     candidates = available(eligible.filter((r) => r.slots.includes(slot)));
   }
@@ -483,7 +516,12 @@ function reduceCost(
 
   for (const meal of plan.meals) {
     const slotKcal = slotKcalOf(options, meal.slot);
-    for (const candidate of candidatesFor(meal.slot, eligible, options.tier)) {
+    for (const candidate of candidatesFor(
+      meal.slot,
+      eligible,
+      options.tier,
+      avoidFor(options, meal.slot),
+    )) {
       if (inPlan.has(candidate.id)) continue;
       // Compared on the assembled day, not per serving: a dish that is cheap
       // per portion but needs three of them is not actually cheaper.
@@ -522,7 +560,12 @@ function improveProteinFit(
 
   for (const meal of plan.meals) {
     const slotKcal = slotKcalOf(options, meal.slot);
-    for (const candidate of candidatesFor(meal.slot, eligible, options.tier)) {
+    for (const candidate of candidatesFor(
+      meal.slot,
+      eligible,
+      options.tier,
+      avoidFor(options, meal.slot),
+    )) {
       if (inPlan.has(candidate.id)) continue;
 
       const meals = plan.meals.map((m) =>

@@ -1,0 +1,41 @@
+# The API on Render's free tier, with Postgres on Neon.
+#
+# Render's own free Postgres is NOT used on purpose: it expires 30 days after
+# creation and is deleted after a 14-day grace period. Neon's free tier is
+# permanent and supports pg_trgm 1.6, which the food-search migration needs.
+#
+# A free web service sleeps after 15 minutes idle, so the first request after
+# a quiet spell pays a cold start. /health is the cheapest thing to warm it.
+services:
+  - type: web
+    name: nutrifree-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    branch: develop
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      # Neon's pooled connection string. Set in the Render dashboard, not here.
+      - key: DATABASE_URL
+        sync: false
+      # The PWA's own origin. env.ts refuses to boot on "*" in production.
+      - key: CORS_ORIGIN
+        sync: false
+      # Three different secrets, each 32+ characters. The process refuses to
+      # start if any is short, or if the two JWT secrets match.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: COOKIE_SECRET
+        generateValue: true
+      # REDIS_URL is deliberately unset. Without it the rate limiter uses
+      # per-process counters, which is correct for a single instance, and
+      # /ready reports `rateLimitStore` so it can never be a silent downgrade.

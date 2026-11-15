@@ -212,6 +212,212 @@ describe("profile, targets, plans, logs, foods, weigh-ins", () => {
     );
   });
 
+  it("ranks an exact alias match first, not a fuzzy name match", async () => {
+    // "daal" is an alias of "Lentils, cooked" and appears in no food's name.
+    // Scoring names only put "Dates" and "Dark chocolate" above it on 0.4 of
+    // shared letters, which is the search failing in the language a Pakistani
+    // user actually types.
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/foods/search?q=daal",
+    });
+
+    assert.equal(response.statusCode, 200);
+    const foods = response.json().foods as { name: string; aliases: string[] }[];
+    assert.ok(foods.length > 0, "expected at least one match for 'daal'");
+    assert.equal(
+      foods[0]!.name,
+      "Lentils, cooked",
+      `ranked: ${foods.map((f) => f.name).join(", ")}`,
+    );
+  });
+
+  it("ranks local-name aliases first across the seed table", async () => {
+    for (const [alias, expected] of [
+      ["khajoor", "Dates"],
+      ["anda", "Egg, whole"],
+      ["doodh", "Milk, whole"],
+    ] as const) {
+      const response = await app.inject({
+        method: "GET",
+        url: `/v1/foods/search?q=${alias}`,
+      });
+      const foods = response.json().foods as { name: string }[];
+      assert.equal(
+        foods[0]?.name,
+        expected,
+        `"${alias}" ranked: ${foods.map((f) => f.name).join(", ") || "nothing"}`,
+      );
+    }
+  });
+
+  it("tolerates a misspelt local name but not a merely similar one", async () => {
+    // Measured against the seed table: these typos score 0.57-0.60 on the
+    // alias they meant, while "saalan" (curry) scores only 0.43 on spinach's
+    // "saag". The floor sits between them.
+    for (const [typo, expected] of [
+      ["khajur", "Dates"],
+      ["dodh", "Milk, whole"],
+      ["palk", "Spinach, cooked"],
+      ["chana", "Chickpeas, cooked"],
+    ] as const) {
+      const response = await app.inject({
+        method: "GET",
+        url: `/v1/foods/search?q=${typo}&kind=foods`,
+      });
+      const foods = response.json().foods as { name: string }[];
+      assert.equal(
+        foods[0]?.name,
+        expected,
+        `"${typo}" ranked: ${foods.map((f) => f.name).join(", ") || "nothing"}`,
+      );
+    }
+
+    // "saalan" is curry, not spinach. Matching it on "saag" was noise.
+    const saalan = await app.inject({
+      method: "GET",
+      url: "/v1/foods/search?q=saalan&kind=foods",
+    });
+    const names = (saalan.json().foods as { name: string }[]).map((f) => f.name);
+    assert.equal(
+      names.includes("Spinach, cooked"),
+      false,
+      `saalan still returned: ${names.join(", ")}`,
+    );
+  });
+
+  it("finds dishes the planner serves, which foods search alone could not", async () => {
+    // These all returned nothing when only the per-100 g food table was
+    // searched, even though the solver plans with them.
+    for (const [query, expected] of [
+      ["lassi", "Namkeen lassi"],
+      ["paratha", "Anda paratha"],
+      ["karahi", "Chicken karahi with roti"],
+    ] as const) {
+      const response = await app.inject({
+        method: "GET",
+        url: `/v1/foods/search?q=${query}`,
+      });
+
+      assert.equal(response.statusCode, 200);
+      const recipes = response.json().recipes as { name: string }[];
+      assert.ok(
+        recipes.some((r) => r.name === expected),
+        `"${query}" returned: ${recipes.map((r) => r.name).join(", ") || "nothing"}`,
+      );
+    }
+  });
+
+  it("keeps recipes and foods apart, since one is per serving", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/foods/search?q=chicken",
+    });
+
+    const body = response.json();
+    assert.ok(Array.isArray(body.foods));
+    assert.ok(Array.isArray(body.recipes));
+    // Foods carry per100g; recipes carry perServing plus a serving weight.
+    for (const food of body.foods) assert.ok(food.per100g);
+    for (const recipe of body.recipes) {
+      assert.equal(recipe.kind, "recipe");
+      assert.ok(recipe.perServing);
+      assert.equal(recipe.per100g, undefined);
+      assert.ok(recipe.servingGrams > 0);
+    }
+  });
+
+  it("narrows to one kind on request", async () => {
+    const foodsOnly = await app.inject({
+      method: "GET",
+      url: "/v1/foods/search?q=lassi&kind=foods",
+    });
+    const recipesOnly = await app.inject({
+      method: "GET",
+      url: "/v1/foods/search?q=rice&kind=recipes",
+    });
+
+    assert.deepEqual(foodsOnly.json().recipes, []);
+    assert.deepEqual(recipesOnly.json().foods, []);
+  });
+
+  it("ranks the user's region first without hiding other regions", async () => {
+    const pk = await app.inject({
+      method: "GET",
+      url: "/v1/foods/search?q=porridge&region=PK&kind=recipes",
+    });
+    const gb = await app.inject({
+      method: "GET",
+      url: "/v1/foods/search?q=porridge&region=GB&kind=recipes",
+    });
+
+    const pkIds = (pk.json().recipes as { id: string }[]).map((r) => r.id).sort();
+    const gbIds = (gb.json().recipes as { id: string }[]).map((r) => r.id).sort();
+    // Same dishes either way; region only changes the order.
+    assert.deepEqual(pkIds, gbIds);
+    const gbFirst = (gb.json().recipes as { region: string }[])[0];
+    if (gbFirst) assert.equal(gbFirst.region, "GB");
+  });
+
+  it("serves a single recipe by id, and 404s for one that is not there", async () => {
+    const found = await app.inject({
+      method: "GET",
+      url: "/v1/foods/recipes/pk-lassi",
+    });
+    const missing = await app.inject({
+      method: "GET",
+      url: "/v1/foods/recipes/not-a-dish",
+    });
+
+    assert.equal(found.statusCode, 200);
+    assert.equal(found.json().recipe.name, "Namkeen lassi");
+    assert.ok(found.json().recipe.servingGrams > 0);
+    assert.equal(missing.statusCode, 404);
+  });
+
+  it("logs a dish by servings rather than grams", async () => {
+    const lookup = await app.inject({
+      method: "GET",
+      url: "/v1/foods/recipes/pk-lassi",
+    });
+    const recipe = lookup.json().recipe as {
+      perServing: { kcal: number; proteinG: number };
+      servingGrams: number;
+    };
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/logs",
+      headers: user.headers,
+      payload: { recipeId: "pk-lassi", servings: 2, slot: "snack" },
+    });
+
+    assert.equal(response.statusCode, 201);
+    const log = response.json().log;
+    assert.equal(log.name, "Namkeen lassi");
+    assert.equal(log.source, "recipe");
+    assert.equal(log.kcal, Math.round(recipe.perServing.kcal * 2));
+    assert.equal(log.grams, Math.round(recipe.servingGrams * 2));
+  });
+
+  it("defaults to one serving, and refuses an unknown dish", async () => {
+    const single = await app.inject({
+      method: "POST",
+      url: "/v1/logs",
+      headers: user.headers,
+      payload: { recipeId: "pk-lassi" },
+    });
+    const unknown = await app.inject({
+      method: "POST",
+      url: "/v1/logs",
+      headers: user.headers,
+      payload: { recipeId: "not-a-dish" },
+    });
+
+    assert.equal(single.statusCode, 201);
+    assert.equal(unknown.statusCode, 404);
+  });
+
   it("serves a food's per-100 g figures and its portions", async () => {
     const search = await app.inject({ method: "GET", url: "/v1/foods/search?q=rice" });
     const id = (search.json().foods as { id: string }[])[0]!.id;

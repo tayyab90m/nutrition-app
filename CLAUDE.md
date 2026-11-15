@@ -44,7 +44,7 @@ Working now:
 - `pnpm typecheck` / `pnpm build`
 - `pnpm --filter @nutrifree/web build && pnpm --filter @nutrifree/web start` — production build, the only way to exercise the service worker (Serwist is disabled in dev)
 - `docker compose up -d` — local Postgres 16 + Redis 7. **Broken on this machine:** the `docker-compose` on PATH is v1.29.2 under Python 3.14, which removed the `pipes` module it imports. `apps/api/README.md` has the two `podman run` commands to use instead.
-- `pnpm db:migrate` / `pnpm db:seed` / `pnpm db:reset`
+- `pnpm db:migrate` (applies pending migrations, non-interactive) / `pnpm db:seed` / `pnpm db:reset`; `pnpm db:migrate:new` authors a migration. These read `DATABASE_URL` from the **repo-root** `.env`: Prisma itself only looks inside `packages/db`, so the scripts load it first.
 - `pnpm api:dev` — API on :4000; `pnpm api:test` — the API suite, insisting on a database
 
 Not built yet:

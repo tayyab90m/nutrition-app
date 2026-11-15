@@ -73,6 +73,6 @@ jobs:
             -c 'CREATE DATABASE nutrifree_test OWNER nutrifree;'
       # Proves the migrations apply to an empty database, not just that the
       # schema file parses.
-      - run: pnpm db:migrate:deploy
+      - run: pnpm db:migrate
       - run: pnpm db:seed
       - run: pnpm api:test

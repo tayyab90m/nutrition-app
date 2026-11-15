@@ -13,11 +13,11 @@
     "typecheck": "turbo run typecheck",
     "db:generate": "pnpm --filter @nutrifree/db generate",
     "db:migrate": "pnpm --filter @nutrifree/db migrate",
-    "db:migrate:deploy": "pnpm --filter @nutrifree/db migrate:deploy",
     "db:reset": "pnpm --filter @nutrifree/db migrate:reset",
     "db:seed": "pnpm --filter @nutrifree/db seed",
     "api:dev": "pnpm --filter @nutrifree/api dev",
-    "api:test": "pnpm --filter @nutrifree/api test:db"
+    "api:test": "pnpm --filter @nutrifree/api test:db",
+    "db:migrate:new": "pnpm --filter @nutrifree/db migrate:new"
   },
   "devDependencies": {
     "turbo": "^2.3.3",

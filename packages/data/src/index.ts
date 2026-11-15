@@ -1,20 +1,9 @@
-import type { Recipe } from "@nutrifree/engine";
-import { GB_RECIPES } from "./gb";
-import { PK_RECIPES } from "./pk";
-
 export * from "./build";
 export * from "./regions";
 export * from "./foods";
+// The pool lives in its own module so `search` can import it without a cycle
+// back through this barrel file.
+export * from "./pool";
+export * from "./search";
 export { PK_RECIPES } from "./pk";
 export { GB_RECIPES } from "./gb";
-
-/** Every seeded recipe, across every launch region. */
-export const ALL_RECIPES: Recipe[] = [...PK_RECIPES, ...GB_RECIPES];
-
-export function recipesForRegion(region: string): Recipe[] {
-  return ALL_RECIPES.filter((r) => r.region === region);
-}
-
-export function recipeById(id: string): Recipe | undefined {
-  return ALL_RECIPES.find((r) => r.id === id);
-}

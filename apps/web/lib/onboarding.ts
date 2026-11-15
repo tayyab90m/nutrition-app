@@ -1,5 +1,6 @@
 import {
   ACTIVITY_LABELS,
+  formatFeetInches,
   type ActivityLevel,
   type DietaryRules,
   type Goal,
@@ -45,6 +46,12 @@ export type StepInput =
       step: number;
       initial: number;
       suffix: string;
+      /**
+       * The same value in the other unit people think in, shown beside the
+       * figure as it moves. A height you cannot picture is one you cannot
+       * check, and most people know it in cm or in feet, rarely both.
+       */
+      secondary?: (value: number) => string;
     };
 
 export interface ChoiceOption {
@@ -231,12 +238,16 @@ export const STEPS: Step[] = [
       step: 1,
       initial: 170,
       suffix: "cm",
+      secondary: (value) => formatFeetInches(value),
     }),
     apply: (draft, value) => {
       const height = asNumber(value);
       if (height) draft.heightCm = height;
     },
-    answerLabel: (value) => `${asNumber(value) ?? 170} cm`,
+    answerLabel: (value) => {
+      const cm = asNumber(value) ?? 170;
+      return `${cm} cm (${formatFeetInches(cm)})`;
+    },
   },
   {
     id: "weight",

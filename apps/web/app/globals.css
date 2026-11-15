@@ -1,41 +1,129 @@
 @import "tailwindcss";
 
 /*
- * Calm Dark — dark-first by design, not a dark variant of a light theme.
- * Deep charcoal ground, mint for anything live or on target, amber for fat and
- * for "look at this", sky for carbs. Colours that must be told apart differ in
- * lightness as well as hue, so they survive a colour-blind reader.
+ * Light-first green. A pale mint ground, white cards, one deep leaf green for
+ * anything live or on target, amber for fat, blue for carbs.
+ *
+ * Every green here is darker than it looks in a mockup on purpose: the mints
+ * that read well as a large wash fail WCAG AA as text, so the ground keeps the
+ * light tint and the ink and accents are pulled down until they pass. Colours
+ * that must be told apart differ in lightness as well as hue, so they survive
+ * a colour-blind reader.
+ *
+ * Dark is a designed counterpart, not an inversion — see the block below.
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --c-bg: #0e1311;
-  --c-surface: #171f1c;
-  --c-surface-2: #202a26;
-  --c-surface-3: #242f2b;
-  --c-border: #2a3632;
-  --c-border-strong: #38463f;
+  --c-bg: #eaf5e1;
+  --c-bg-glow: #d8eec6;
+  --c-surface: #ffffff;
+  --c-surface-2: #f3f9ee;
+  --c-surface-3: #e7f2de;
+  --c-border: #e2edda;
+  --c-border-strong: #cbdfbd;
 
-  --c-ink: #e9f0ec;
-  --c-ink-soft: #9dafa7;
-  --c-ink-faint: #7e918a;
+  --c-ink: #121a13;
+  --c-ink-soft: #4a5a47;
+  --c-ink-faint: #4f5d4b;
 
-  --c-brand: #5eead4;
-  --c-brand-ink: #06201b;
-  --c-brand-soft: #122320;
-  --c-brand-border: #1c4039;
+  /*
+   * The mockup's #4E9A2F is 3.9:1 on white and fails as text. Even #3c7a22
+   * only reached 4.0:1 behind the translucent bottom nav, which sits over the
+   * gradient rather than over pure white — so the brand is darker again, and
+   * measured there rather than against #fff.
+   */
+  --c-brand: #2f6b1b;
+  --c-brand-ink: #ffffff;
+  --c-brand-soft: #eaf5e1;
+  --c-brand-border: #cbe4b4;
 
-  --c-accent: #fbbf24;
-  --c-accent-soft: #2a2011;
-  --c-accent-border: #4a3a16;
+  /*
+   * What you press, as opposed to what is on target. The reference puts its
+   * primary pills in near-black forest and saves green for data, which keeps
+   * "this is a button" and "this is good" from competing. Green alone did
+   * both here and the actions came out looking like status.
+   */
+  --c-action: #16241b;
+  --c-action-ink: #ffffff;
 
-  --c-danger: #f87171;
-  --c-danger-soft: #2a1514;
-  --c-danger-border: #4a2320;
+  /* The one dark card on a light screen, for the thing you act on today. */
+  --c-feature: #16241b;
+  --c-feature-ink: #ffffff;
+  --c-feature-soft: #93a98c;
+  --c-feature-border: #253529;
+  --c-feature-accent: #8ccb5a;
+  --c-feature-accent-ink: #0f1a10;
 
-  --c-protein: #5eead4;
-  --c-carbs: #38bdf8;
-  --c-fat: #fbbf24;
+  --c-accent: #8f5609;
+  --c-accent-soft: #fbf2dc;
+  --c-accent-border: #ebd9a8;
+
+  --c-danger: #b3261e;
+  --c-danger-soft: #fceceb;
+  --c-danger-border: #f2c9c6;
+
+  --c-protein: #2f7d32;
+  --c-carbs: #1d6fb8;
+  --c-fat: #8f5609;
+
+  --c-shadow: 0 1px 2px rgb(18 26 19 / 0.04), 0 8px 24px -12px rgb(18 26 19 / 0.12);
+  --c-thumb-glow: rgb(60 122 34 / 0.28);
+}
+
+/*
+ * Calm Dark, kept as it was designed: deep charcoal ground, mint for live,
+ * amber for fat, sky for carbs. Not a darkened copy of the light theme.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --c-bg: #0e1311;
+    --c-bg-glow: #0e1311;
+    --c-surface: #171f1c;
+    --c-surface-2: #202a26;
+    --c-surface-3: #242f2b;
+    --c-border: #2a3632;
+    --c-border-strong: #38463f;
+
+    --c-ink: #e9f0ec;
+    --c-ink-soft: #9dafa7;
+    --c-ink-faint: #7e918a;
+
+    --c-brand: #5eead4;
+    --c-brand-ink: #06201b;
+    --c-brand-soft: #122320;
+    --c-brand-border: #1c4039;
+
+    /* Near-black on a near-black ground would vanish, so dark keeps the
+       mint button it was designed with. */
+    --c-action: #5eead4;
+    --c-action-ink: #06201b;
+
+    /* Already dark everywhere, so the feature card is a raised surface. */
+    --c-feature: #1b2622;
+    --c-feature-ink: #e9f0ec;
+    --c-feature-soft: #9dafa7;
+    --c-feature-border: #2a3632;
+    --c-feature-accent: #5eead4;
+    --c-feature-accent-ink: #06201b;
+
+    --c-accent: #fbbf24;
+    --c-accent-soft: #2a2011;
+    --c-accent-border: #4a3a16;
+
+    --c-danger: #f87171;
+    --c-danger-soft: #2a1514;
+    --c-danger-border: #4a2320;
+
+    --c-protein: #5eead4;
+    --c-carbs: #38bdf8;
+    --c-fat: #fbbf24;
+
+    --c-shadow: none;
+    --c-thumb-glow: rgb(94 234 212 / 0.3);
+  }
 }
 
 @theme inline {
@@ -55,6 +143,16 @@
   --color-brand-soft: var(--c-brand-soft);
   --color-brand-border: var(--c-brand-border);
 
+  --color-action: var(--c-action);
+  --color-action-ink: var(--c-action-ink);
+
+  --color-feature: var(--c-feature);
+  --color-feature-ink: var(--c-feature-ink);
+  --color-feature-soft: var(--c-feature-soft);
+  --color-feature-border: var(--c-feature-border);
+  --color-feature-accent: var(--c-feature-accent);
+  --color-feature-accent-ink: var(--c-feature-accent-ink);
+
   --color-accent: var(--c-accent);
   --color-accent-soft: var(--c-accent-soft);
   --color-accent-border: var(--c-accent-border);
@@ -66,6 +164,8 @@
   --color-protein: var(--c-protein);
   --color-carbs: var(--c-carbs);
   --color-fat: var(--c-fat);
+
+  --shadow-card: var(--c-shadow);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-sora), var(--font-inter), ui-sans-serif, sans-serif;
@@ -80,6 +180,14 @@ html {
 
 body {
   background: var(--c-bg);
+  background-image: linear-gradient(
+    170deg,
+    var(--c-bg-glow) 0%,
+    var(--c-bg) 22%,
+    var(--c-surface-2) 55%,
+    var(--c-bg) 100%
+  );
+  background-attachment: fixed;
   color: var(--c-ink);
   font-family: var(--font-sans);
   padding-bottom: env(safe-area-inset-bottom);
@@ -151,7 +259,7 @@ dialog.sheet {
 }
 
 dialog.sheet::backdrop {
-  background: rgb(0 0 0 / 0.6);
+  background: rgb(18 26 19 / 0.45);
 }
 
 dialog.sheet[open] {
@@ -192,7 +300,7 @@ input[type="range"]::-webkit-slider-thumb {
   border-radius: 999px;
   background: var(--c-brand);
   border: 3px solid var(--c-surface);
-  box-shadow: 0 2px 10px rgb(94 234 212 / 0.3);
+  box-shadow: 0 2px 10px var(--c-thumb-glow);
 }
 
 input[type="range"]::-moz-range-track {

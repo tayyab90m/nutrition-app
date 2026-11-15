@@ -43,7 +43,12 @@ export interface Derived {
  */
 export function derive(
   draft: Draft,
-  options: { seed: string; excludedRecipeIds: string[]; dayNonce: number },
+  options: {
+    seed: string;
+    excludedRecipeIds: string[];
+    dayNonce: number;
+    recentBySlot: Record<string, string[]>;
+  },
 ): Derived {
   const region = regionOf(draft.region);
   const profile = profileOf(draft);
@@ -78,6 +83,8 @@ export function derive(
       targets,
       region: region.code,
       dietary,
+      // "Not this one" rotates the slot forward instead of losing the dish.
+      avoidBySlot: options.recentBySlot,
       slots: THREE_MEAL_SHARE,
       seed: `${options.seed}|${options.dayNonce}`,
     });
@@ -95,12 +102,20 @@ export function useDerived(): Derived {
   const draft = useDraft();
   const seed = useStore((s) => s.seed);
   const excludedRecipeIds = useStore((s) => s.excludedRecipeIds);
+  const recentBySlot = useStore((s) => s.recentBySlot);
   const dayNonce = useStore((s) => s.dayNonce);
 
+  // These selectors hand back a fresh reference on every render, so the memo
+  // keys off stable strings of their contents rather than the objects
+  // themselves (CLAUDE.md on stable snapshots). Hoisted into variables because
+  // the lint rule cannot statically check an expression in the dependency list.
+  const draftKey = JSON.stringify(draft);
+  const excludedKey = excludedRecipeIds.join(",");
+  const recentKey = JSON.stringify(recentBySlot);
+
   return useMemo(
-    () => derive(draft, { seed, excludedRecipeIds, dayNonce }),
-    // The draft is rebuilt on every render, so depend on its contents.
+    () => derive(draft, { seed, excludedRecipeIds, dayNonce, recentBySlot }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(draft), seed, excludedRecipeIds.join(","), dayNonce],
+    [draftKey, seed, excludedKey, dayNonce, recentKey],
   );
 }

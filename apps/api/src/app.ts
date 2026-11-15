@@ -28,6 +28,13 @@ export async function buildApp(
     // Behind a proxy the client IP comes from the forwarded header, and the
     // per-IP rate limiter is worthless without it.
     trustProxy: true,
+    // Nothing this API accepts is large — the biggest body is a profile or a
+    // food log. Fastify defaults to 1 MB, which is far more room than any
+    // route needs and more than zod should be asked to walk: the version we
+    // are on can exhaust memory validating an oversized constrained
+    // collection (GHSA-mrhx-c7xc-m3w5, fixed in zod 4). 64 KB keeps that
+    // bounded without refusing anything real.
+    bodyLimit: 64 * 1024,
     ...options,
   });
 

@@ -41,7 +41,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // The browser chrome follows the theme the reader is actually in.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eaf5e1" },
+    { media: "(prefers-color-scheme: light)", color: "#dcefcd" },
     { media: "(prefers-color-scheme: dark)", color: "#0e1311" },
   ],
   colorScheme: "light dark",

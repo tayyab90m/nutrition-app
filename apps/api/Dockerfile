@@ -2,7 +2,11 @@
 # runs under tsx rather than being compiled to a dist/ that would have to
 # rewrite every workspace import.
 FROM node:22-alpine AS base
-RUN corepack enable && apk add --no-cache libc6-compat
+# openssl is not optional: without it Prisma cannot detect which libssl is
+# present, falls back to guessing openssl-1.1.x, and generates a query engine
+# that dies at boot with "libssl.so.1.1: No such file or directory". Alpine
+# ships OpenSSL 3, so with the package present it picks the musl 3.0 engine.
+RUN corepack enable && apk add --no-cache libc6-compat openssl
 WORKDIR /app
 
 FROM base AS deps

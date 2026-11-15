@@ -34,12 +34,19 @@ Two free-tier behaviours to expect:
 
 ## 1. The web app on Vercel
 
-Nothing to configure: `vercel.json` at the repo root sets the build.
-
 1. Sign in to vercel.com with GitHub.
 2. **Add New → Project**, import `tayyab90m/nutrition-app`.
-3. Leave Root Directory as the repo root — `vercel.json` handles the rest.
-4. Deploy.
+3. Set **Root Directory** to `apps/web`. This is the one setting that
+   matters: Vercel then detects Next.js, and detects the pnpm workspace above
+   it, so the engine and data packages are installed and transpiled. Leaving
+   it at the repo root makes Vercel look for a Next app that is not there.
+4. Set **Production Branch** to `develop` under Settings → Git, since `main`
+   is the stable branch here and lags behind.
+5. Deploy.
+
+There is no `vercel.json`: everything it would have set either comes from
+Vercel's own Next.js detection or lives in `next.config.ts`, where it also
+applies on any other host.
 
 That is the whole web deploy. No database, no secrets.
 

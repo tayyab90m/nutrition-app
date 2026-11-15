@@ -15,13 +15,13 @@
 :root {
   color-scheme: light;
 
-  --c-bg: #eaf5e1;
-  --c-bg-glow: #d8eec6;
+  --c-bg: #dcefcd;
+  --c-bg-glow: #c5e4ab;
   --c-surface: #ffffff;
-  --c-surface-2: #f3f9ee;
-  --c-surface-3: #e7f2de;
-  --c-border: #e2edda;
-  --c-border-strong: #cbdfbd;
+  --c-surface-2: #eef6e6;
+  --c-surface-3: #ddebd0;
+  --c-border: #d3e5c6;
+  --c-border-strong: #b9d6a6;
 
   --c-ink: #121a13;
   --c-ink-soft: #4a5a47;

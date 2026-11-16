@@ -9,7 +9,8 @@ import {
   solveDayPlan,
   swapMeal,
 } from "./solver";
-import type { Recipe } from "./recipes";
+import { formatIngredientAmount } from "./recipes";
+import type { Ingredient, Recipe } from "./recipes";
 import type { MealSlot, Tier } from "./types";
 
 /**
@@ -409,5 +410,45 @@ describe("avoidBySlot — swapping rotates instead of bouncing", () => {
     );
 
     expect(next).not.toBe(first);
+  });
+});
+
+describe("formatIngredientAmount — things people count", () => {
+  const egg = (grams: number): Ingredient => ({
+    name: "Egg",
+    grams,
+    aisle: "protein",
+    unit: { label: "egg", grams: 50 },
+  });
+
+  it("says eggs, not grams of egg", () => {
+    // The bug this closes: 100 g at 2.25 servings showed as "225 g Egg".
+    expect(formatIngredientAmount(egg(100), 2.25)).toBe("5 eggs");
+    expect(formatIngredientAmount(egg(100), 1)).toBe("2 eggs");
+  });
+
+  it("uses the singular for one", () => {
+    expect(formatIngredientAmount(egg(50), 1)).toBe("1 egg");
+  });
+
+  it("never rounds down to nothing", () => {
+    // Half an egg is not a shopping instruction.
+    expect(formatIngredientAmount(egg(50), 0.5)).toBe("1 egg");
+  });
+
+  it("leaves genuinely weighed things in grams", () => {
+    const rice: Ingredient = { name: "Rice (dry)", grams: 95, aisle: "grains" };
+    expect(formatIngredientAmount(rice, 2)).toBe("190 g");
+  });
+
+  it("pluralises a slice as slices", () => {
+    const bread: Ingredient = {
+      name: "Wholemeal bread",
+      grams: 60,
+      aisle: "grains",
+      unit: { label: "slice", grams: 30 },
+    };
+    expect(formatIngredientAmount(bread, 1)).toBe("2 slices");
+    expect(formatIngredientAmount(bread, 0.5)).toBe("1 slice");
   });
 });

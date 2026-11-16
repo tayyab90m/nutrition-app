@@ -1,6 +1,6 @@
 "use client";
 
-import type { MealSlot, PlannedMeal } from "@nutrifree/engine";
+import { formatIngredientAmount, type MealSlot, type PlannedMeal } from "@nutrifree/engine";
 import Link from "next/link";
 import { useState } from "react";
 import { useDerived } from "@/lib/derive";
@@ -186,8 +186,18 @@ function MealCard({
             {meal.recipe.ingredients.map((ingredient) => (
               <li key={ingredient.name} className="flex justify-between gap-3">
                 <span>{ingredient.name}</span>
-                <span className="tnum">
-                  {Math.round(ingredient.grams * meal.servings)} g
+                <span className="tnum shrink-0 text-right">
+                  <span className="font-medium text-ink">
+                    {formatIngredientAmount(ingredient, meal.servings)}
+                  </span>
+                  {/* The weight behind the count, for anyone who wants to
+                      check it or weigh it out. Only worth showing when the
+                      headline is a count rather than the grams already. */}
+                  {ingredient.unit ? (
+                    <span className="block text-xs text-ink-faint">
+                      {Math.round(ingredient.grams * meal.servings)} g
+                    </span>
+                  ) : null}
                 </span>
               </li>
             ))}

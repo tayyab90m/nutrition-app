@@ -14,6 +14,39 @@ export interface Ingredient {
   /** Grams (or ml for liquids) for one serving of the recipe. */
   grams: number;
   aisle: Aisle;
+  /**
+   * How this thing is counted, when people count it rather than weigh it.
+   * Nobody buys 225 g of egg; they buy four eggs. `grams` stays the source of
+   * truth for nutrition and cost, and this only changes how an amount reads.
+   */
+  unit?: { label: string; grams: number };
+}
+
+/**
+ * An ingredient amount as a person would say it: "4 eggs", "3 slices of
+ * wholemeal bread", or plain grams for anything genuinely weighed.
+ *
+ * Counts round to whole units and never below one, because half an egg is not
+ * a shopping instruction. The nutrition is unaffected — that comes from
+ * `grams` and the serving count.
+ */
+export function formatIngredientAmount(
+  ingredient: Ingredient,
+  servings = 1,
+): string {
+  const grams = ingredient.grams * servings;
+  if (!ingredient.unit) return `${Math.round(grams)} g`;
+
+  const count = Math.max(1, Math.round(grams / ingredient.unit.grams));
+  const label =
+    count === 1 ? ingredient.unit.label : pluralise(ingredient.unit.label);
+  return `${count} ${label}`;
+}
+
+function pluralise(word: string): string {
+  if (word.endsWith("s")) return word;
+  if (/(ch|sh|x|z)$/.test(word)) return `${word}es`;
+  return `${word}s`;
 }
 
 export interface NutritionPerServing {

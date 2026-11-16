@@ -18,7 +18,7 @@ const specs: RecipeSpec[] = [
     ing: [
       ["Porridge oats", 70, "grains"],
       ["Milk", 300, "dairy"],
-      ["Banana", 100, "produce"],
+      ["Banana", 100, "produce", { label: "banana", grams: 110 }],
     ],
     method: ["Simmer the oats in milk for 4 minutes, then slice banana on top."],
   },
@@ -38,7 +38,7 @@ const specs: RecipeSpec[] = [
       ["Porridge oats", 70, "grains"],
       ["Oat milk", 300, "dairy"],
       ["Peanut butter", 25, "pantry"],
-      ["Banana", 80, "produce"],
+      ["Banana", 80, "produce", { label: "banana", grams: 110 }],
     ],
     method: ["Cook the oats in oat milk and stir the peanut butter through."],
   },
@@ -56,7 +56,7 @@ const specs: RecipeSpec[] = [
     allergens: ["gluten"],
     ing: [
       ["Baked beans", 300, "pantry"],
-      ["Wholemeal bread", 90, "grains"],
+      ["Wholemeal bread", 90, "grains", { label: "slice", grams: 30 }],
     ],
     method: ["Heat the beans. Toast the bread. Black pepper on top."],
   },
@@ -75,8 +75,8 @@ const specs: RecipeSpec[] = [
     ing: [
       ["Red lentils (dry)", 90, "pantry"],
       ["Carrot and onion", 150, "produce"],
-      ["Wholemeal bread", 80, "grains"],
-      ["Vegetable stock cube", 8, "pantry"],
+      ["Wholemeal bread", 80, "grains", { label: "slice", grams: 30 }],
+      ["Vegetable stock cube", 8, "pantry", { label: "stock cube", grams: 8 }],
       ["Olive oil", 8, "pantry"],
     ],
     method: [
@@ -164,7 +164,7 @@ const specs: RecipeSpec[] = [
     allergens: ["gluten"],
     ing: [
       ["Bacon", 90, "protein"],
-      ["Wholemeal bread", 90, "grains"],
+      ["Wholemeal bread", 90, "grains", { label: "slice", grams: 30 }],
       ["Butter", 8, "dairy"],
     ],
     method: ["Grill the bacon. Build the sandwich. No notes."],
@@ -184,7 +184,7 @@ const specs: RecipeSpec[] = [
     ing: [
       ["Natural yogurt", 200, "dairy"],
       ["Porridge oats", 25, "grains"],
-      ["Apple", 120, "produce"],
+      ["Apple", 120, "produce", { label: "apple", grams: 120 }],
     ],
     method: ["Stir the oats into the yogurt and grate the apple over it."],
   },
@@ -201,7 +201,7 @@ const specs: RecipeSpec[] = [
     vegan: true,
     allergens: ["peanuts", "gluten"],
     ing: [
-      ["Wholemeal bread", 60, "grains"],
+      ["Wholemeal bread", 60, "grains", { label: "slice", grams: 30 }],
       ["Peanut butter", 30, "pantry"],
     ],
     method: ["Toast, spread, done."],
@@ -221,7 +221,7 @@ const specs: RecipeSpec[] = [
     ing: [
       ["Hummus", 100, "dairy"],
       ["Carrot", 120, "produce"],
-      ["Wholemeal pitta", 60, "grains"],
+      ["Wholemeal pitta", 60, "grains", { label: "pitta", grams: 60 }],
     ],
     method: ["Cut the carrots into sticks. Warm the pitta."],
   },
@@ -377,9 +377,9 @@ const specs: RecipeSpec[] = [
     vegetarian: true,
     allergens: ["eggs", "gluten"],
     ing: [
-      ["Egg", 150, "protein"],
+      ["Egg", 150, "protein", { label: "egg", grams: 50 }],
       ["Avocado", 80, "produce"],
-      ["Wholemeal bread", 80, "grains"],
+      ["Wholemeal bread", 80, "grains", { label: "slice", grams: 30 }],
       ["Chilli flakes and salt", 3, "spices"],
     ],
     method: ["Poach or scramble the eggs. Mash the avocado onto the toast."],
@@ -508,7 +508,7 @@ const specs: RecipeSpec[] = [
     allergens: ["fish", "dairy", "gluten"],
     ing: [
       ["Smoked salmon", 100, "protein"],
-      ["Bagel", 85, "grains"],
+      ["Bagel", 85, "grains", { label: "bagel", grams: 85 }],
       ["Cream cheese", 40, "dairy"],
       ["Capers and lemon", 15, "pantry"],
     ],
@@ -550,7 +550,7 @@ const specs: RecipeSpec[] = [
       ["Whey protein", 30, "pantry"],
       ["Milk", 350, "dairy"],
       ["Peanut butter", 20, "pantry"],
-      ["Banana", 100, "produce"],
+      ["Banana", 100, "produce", { label: "banana", grams: 110 }],
     ],
     method: ["Blend with ice."],
   },

@@ -45,7 +45,7 @@ const specs: RecipeSpec[] = [
     allergens: ["eggs", "gluten"],
     ing: [
       ["Atta (wholemeal flour)", 70, "grains"],
-      ["Egg", 100, "protein"],
+      ["Egg", 100, "protein", { label: "egg", grams: 50 }],
       ["Cooking oil", 10, "pantry"],
       ["Green chilli and coriander", 15, "produce"],
     ],
@@ -92,7 +92,7 @@ const specs: RecipeSpec[] = [
     ing: [
       ["Atta (wholemeal flour)", 70, "grains"],
       ["Peanut butter", 32, "pantry"],
-      ["Banana", 100, "produce"],
+      ["Banana", 100, "produce", { label: "banana", grams: 110 }],
       ["Cooking oil", 8, "pantry"],
     ],
     method: [
@@ -138,7 +138,7 @@ const specs: RecipeSpec[] = [
     allergens: ["eggs"],
     ing: [
       ["Potato", 250, "produce"],
-      ["Egg", 150, "protein"],
+      ["Egg", 150, "protein", { label: "egg", grams: 50 }],
       ["Onion", 60, "produce"],
       ["Cooking oil", 12, "pantry"],
       ["Mixed masala", 5, "spices"],
@@ -221,7 +221,7 @@ const specs: RecipeSpec[] = [
     vegetarian: true,
     allergens: ["dairy"],
     ing: [
-      ["Banana", 120, "produce"],
+      ["Banana", 120, "produce", { label: "banana", grams: 110 }],
       ["Milk", 300, "dairy"],
       ["Sugar or honey", 8, "pantry"],
     ],
@@ -240,7 +240,7 @@ const specs: RecipeSpec[] = [
     vegan: true,
     allergens: ["peanuts"],
     ing: [
-      ["Dates", 50, "produce"],
+      ["Dates", 50, "produce", { label: "date", grams: 8 }],
       ["Roasted peanuts", 30, "pantry"],
     ],
     method: ["Portion them out so a handful stays a handful."],
@@ -286,7 +286,7 @@ const specs: RecipeSpec[] = [
     ing: [
       ["Rolled oats", 70, "grains"],
       ["Milk", 300, "dairy"],
-      ["Banana", 100, "produce"],
+      ["Banana", 100, "produce", { label: "banana", grams: 110 }],
       ["Honey", 10, "pantry"],
     ],
     method: ["Simmer the oats in milk, then top with banana and honey."],
@@ -418,7 +418,7 @@ const specs: RecipeSpec[] = [
     vegetarian: true,
     allergens: ["eggs"],
     ing: [
-      ["Egg", 150, "protein"],
+      ["Egg", 150, "protein", { label: "egg", grams: 50 }],
       ["Seasonal fruit", 200, "produce"],
     ],
     method: ["Boil the eggs for 8 minutes. Eat with the fruit."],
@@ -524,9 +524,9 @@ const specs: RecipeSpec[] = [
     vegetarian: true,
     allergens: ["eggs", "dairy", "gluten"],
     ing: [
-      ["Egg", 150, "protein"],
+      ["Egg", 150, "protein", { label: "egg", grams: 50 }],
       ["Cheddar cheese", 30, "dairy"],
-      ["Wholemeal bread", 60, "grains"],
+      ["Wholemeal bread", 60, "grains", { label: "slice", grams: 30 }],
       ["Avocado", 70, "produce"],
       ["Butter", 8, "dairy"],
     ],
@@ -571,7 +571,7 @@ const specs: RecipeSpec[] = [
       ["Whey protein", 30, "pantry"],
       ["Milk", 350, "dairy"],
       ["Peanut butter", 20, "pantry"],
-      ["Banana", 100, "produce"],
+      ["Banana", 100, "produce", { label: "banana", grams: 110 }],
     ],
     method: ["Blend everything with ice."],
   },
@@ -589,7 +589,7 @@ const specs: RecipeSpec[] = [
     allergens: ["nuts"],
     ing: [
       ["Mixed nuts", 40, "pantry"],
-      ["Dates", 40, "produce"],
+      ["Dates", 40, "produce", { label: "date", grams: 8 }],
     ],
     method: ["Weigh the portion out; nuts are easy to overshoot."],
   },

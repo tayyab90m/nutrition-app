@@ -1,6 +1,12 @@
 "use client";
 
-import { recipesForRegion, regionOf, type Region } from "@nutrifree/data";
+import {
+  countryOf,
+  poolRegionFor,
+  recipesForCountry,
+  regionOf,
+  type Region,
+} from "@nutrifree/data";
 import {
   assessSafety,
   bmi as bmiOf,
@@ -79,9 +85,13 @@ export function derive(
     // No tier and no budget: meals are chosen for the body and the goal, and
     // every dish the user can eat competes on nutrition alone.
     const day = solveDayPlan({
-      pool: recipesForRegion(region.code),
+      // Every country resolves to a pool we actually have dishes for.
+      pool: recipesForCountry(draft.region),
       targets,
-      region: region.code,
+      // The pool's own region, not the user's country: the solver matches
+      // recipes on this, and an Australian asking for AU dishes would match
+      // nothing at all.
+      region: poolRegionFor(draft.region),
       dietary,
       // "Not this one" rotates the slot forward instead of losing the dish.
       avoidBySlot: options.recentBySlot,
@@ -92,7 +102,7 @@ export function derive(
   } catch (error) {
     const problem =
       error instanceof NoFeasiblePlanError
-        ? `I've run out of ${region.name} dishes that fit your rules — there's nothing left for ${error.slot}. Put a skipped meal back, or loosen one restriction.`
+        ? `I've run out of ${countryOf(draft.region).name} dishes that fit your rules — there's nothing left for ${error.slot}. Put a skipped meal back, or loosen one restriction.`
         : "Something went wrong picking your meals.";
     return { ...shared, targets, mealProblem: problem };
   }

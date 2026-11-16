@@ -35,7 +35,7 @@ export default async function plansRoutes(fastify: FastifyInstance) {
       const result = await plans.generate(request.auth!.userId, query);
       return reply.code(201).send({
         plans: result.plans.map(toPublicPlan),
-        region: result.region,
+        country: result.country,
       });
     },
   );

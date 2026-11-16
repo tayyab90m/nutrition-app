@@ -7,7 +7,7 @@ import {
   type Profile,
   type Sex,
 } from "@nutrifree/engine";
-import { regionOf, REGIONS } from "@nutrifree/data";
+import { countryOf } from "@nutrifree/data";
 
 /**
  * Phase 1 onboarding is a scripted state machine, not an LLM (CLAUDE.md).
@@ -39,6 +39,10 @@ export type StepInput =
   | { kind: "chips"; options: ChoiceOption[] }
   | { kind: "cards"; options: ChoiceOption[] }
   | { kind: "multi"; options: ChoiceOption[]; noneLabel: string }
+  | {
+      kind: "country";
+      placeholder: string;
+    }
   | {
       kind: "slider";
       min: number;
@@ -164,17 +168,14 @@ export const STEPS: Step[] = [
         : "Which country are you shopping in?",
     note: () => "This sets which dishes and staples I plan your meals from.",
     input: () => ({
-      kind: "chips",
-      options: Object.values(REGIONS).map((region) => ({
-        value: region.code,
-        label: region.name,
-      })),
+      kind: "country",
+      placeholder: "Start typing your country",
     }),
     apply: (draft, value) => {
       const code = asString(value);
       if (code) draft.region = code;
     },
-    answerLabel: (value, draft) => regionOf(asString(value) ?? draft.region).name,
+    answerLabel: (value, draft) => countryOf(asString(value) ?? draft.region).name,
   },
   {
     id: "goal",

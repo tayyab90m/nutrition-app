@@ -10,7 +10,9 @@
  * that must be told apart differ in lightness as well as hue, so they survive
  * a colour-blind reader.
  *
- * Dark is a designed counterpart, not an inversion — see the block below.
+ * Light only, on purpose. The reference this is built from is a light design,
+ * and following the reader's system into a dark palette meant half of them
+ * never saw the product's actual colour. There is no dark block to drift.
  */
 :root {
   color-scheme: light;
@@ -69,61 +71,6 @@
 
   --c-shadow: 0 1px 2px rgb(18 26 19 / 0.04), 0 8px 24px -12px rgb(18 26 19 / 0.12);
   --c-thumb-glow: rgb(60 122 34 / 0.28);
-}
-
-/*
- * Calm Dark, kept as it was designed: deep charcoal ground, mint for live,
- * amber for fat, sky for carbs. Not a darkened copy of the light theme.
- */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-
-    --c-bg: #0e1311;
-    --c-bg-glow: #0e1311;
-    --c-surface: #171f1c;
-    --c-surface-2: #202a26;
-    --c-surface-3: #242f2b;
-    --c-border: #2a3632;
-    --c-border-strong: #38463f;
-
-    --c-ink: #e9f0ec;
-    --c-ink-soft: #9dafa7;
-    --c-ink-faint: #7e918a;
-
-    --c-brand: #5eead4;
-    --c-brand-ink: #06201b;
-    --c-brand-soft: #122320;
-    --c-brand-border: #1c4039;
-
-    /* Near-black on a near-black ground would vanish, so dark keeps the
-       mint button it was designed with. */
-    --c-action: #5eead4;
-    --c-action-ink: #06201b;
-
-    /* Already dark everywhere, so the feature card is a raised surface. */
-    --c-feature: #1b2622;
-    --c-feature-ink: #e9f0ec;
-    --c-feature-soft: #9dafa7;
-    --c-feature-border: #2a3632;
-    --c-feature-accent: #5eead4;
-    --c-feature-accent-ink: #06201b;
-
-    --c-accent: #fbbf24;
-    --c-accent-soft: #2a2011;
-    --c-accent-border: #4a3a16;
-
-    --c-danger: #f87171;
-    --c-danger-soft: #2a1514;
-    --c-danger-border: #4a2320;
-
-    --c-protein: #5eead4;
-    --c-carbs: #38bdf8;
-    --c-fat: #fbbf24;
-
-    --c-shadow: none;
-    --c-thumb-glow: rgb(94 234 212 / 0.3);
-  }
 }
 
 @theme inline {

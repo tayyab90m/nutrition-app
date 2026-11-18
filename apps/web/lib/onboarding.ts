@@ -11,7 +11,7 @@ import { countryOf } from "@nutrifree/data";
 import { moneyOf, pricingRegionOf } from "./tiers";
 
 /**
- * Phase 1 onboarding is a scripted state machine, not an LLM (CLAUDE.md).
+ * Phase 1 onboarding is a scripted state machine, not an LLM (AGENTS.md).
  * Each step is one question, every step can be skipped, and the whole thing is
  * data so the chat transcript, the back button and the profile editor in /me
  * all read from the same definition.

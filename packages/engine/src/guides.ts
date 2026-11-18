@@ -17,7 +17,7 @@ export interface Guide {
 }
 
 /**
- * Goal guidelines from PLAN.md §6. Content lives in the engine so web and api
+ * Goal guidelines from AGENTS.md. Content lives in the engine so web and api
  * read the same words, and so the LLM can quote rather than invent them.
  */
 export const GUIDES: Record<Goal, Guide> = {

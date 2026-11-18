@@ -1,4 +1,4 @@
-# The monorepo's packages ship as TypeScript source (CLAUDE.md), so the API
+# The monorepo's packages ship as TypeScript source (AGENTS.md), so the API
 # runs under tsx rather than being compiled to a dist/ that would have to
 # rewrite every workspace import.
 FROM node:22-alpine AS base

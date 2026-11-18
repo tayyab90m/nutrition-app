@@ -1,6 +1,6 @@
 // NutriFree data model.
 //
-// Consumer-app shapes, per PLAN.md §11: a guest identity is a first-class
+// Consumer-app shapes, per AGENTS.md: a guest identity is a first-class
 // user, targets are append-only history, and every number the server stores
 // was produced by `@nutrifree/engine` — nothing here recomputes anything.
 //
@@ -315,7 +315,7 @@ model WeighIn {
 }
 
 /// Shared food table. Nutrients live in `food_nutrients` keyed by USDA
-/// nutrient id, per CLAUDE.md, and every amount is per 100 g.
+/// nutrient id, per AGENTS.md, and every amount is per 100 g.
 model Food {
   id            String   @id
   canonicalName String
@@ -364,7 +364,7 @@ model FoodPortion {
   @@map("food_portions")
 }
 
-/// Offline retries must be safe (CLAUDE.md). A write carrying an
+/// Offline retries must be safe (AGENTS.md). A write carrying an
 /// `Idempotency-Key` stores its response here; a repeat of the same key and
 /// body replays it instead of writing twice.
 model IdempotencyKey {
@@ -387,7 +387,7 @@ model IdempotencyKey {
   @@map("idempotency_keys")
 }
 
-/// GDPR / UK GDPR / PDPB / DPDP consent trail (PLAN.md §14). Append-only, and
+/// GDPR / UK GDPR / PDPB / DPDP consent trail (AGENTS.md). Append-only, and
 /// deliberately outlives the user row: a deletion is itself a logged event.
 model ConsentLog {
   id        String   @id @default(uuid()) @db.Uuid

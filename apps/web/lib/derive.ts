@@ -75,7 +75,7 @@ export function derive(
     healthyWeight: healthyWeightRangeKg(profile.heightCm),
   };
 
-  // CLAUDE.md: when a safety rail trips, stop prescribing numbers entirely.
+  // AGENTS.md: when a safety rail trips, stop prescribing numbers entirely.
   if (safety.blockPrescription) return shared;
 
   const targets = computeTargets(profile);

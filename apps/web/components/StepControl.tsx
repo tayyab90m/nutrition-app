@@ -13,7 +13,7 @@ import { Button, Chip } from "./ui";
 
 /**
  * The input for one onboarding question. Keyboard is always available and
- * every control is at least 44px tall (PLAN.md §7, WCAG 2.2 AA target size).
+ * every control is at least 44px tall.
  */
 export function StepControl({
   input,

@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app";
 import { onboard, registerUser } from "./helpers";
 
-/** PLAN.md §14: export, delete, and a consent trail that survives the delete. */
+/** AGENTS.md: export, delete, and a consent trail that survives the delete. */
 describe("GDPR export, deletion and the consent log", () => {
   let app: FastifyInstance;
 

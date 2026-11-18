@@ -58,7 +58,7 @@ export interface NutritionPerServing {
 
 /**
  * A recipe in the solver pool. Nutrient values are per serving, derived from
- * per-100 g source data at import time (CLAUDE.md: storage is per 100 g).
+ * per-100 g source data at import time (AGENTS.md: storage is per 100 g).
  */
 export interface Recipe {
   id: string;

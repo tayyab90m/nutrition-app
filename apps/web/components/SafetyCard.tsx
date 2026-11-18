@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Button, Card } from "./ui";
 
 /**
- * Shown instead of calorie numbers when a safety rail trips (CLAUDE.md).
+ * Shown instead of calorie numbers when a safety rail trips (AGENTS.md).
  * The guides stay open — general advice is fine, prescribed numbers are not.
  */
 export function SafetyCard({ safety }: { safety: SafetyAssessment }) {

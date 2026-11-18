@@ -4,7 +4,7 @@ import { Button, Card, SectionTitle } from "@/components/ui";
 export const metadata = { title: "Body scan — NutriFree" };
 
 /**
- * Honest placeholder. The scan is phase 2 (PLAN.md §13) and shipping a fake
+ * Honest placeholder. The scan is phase 2 (AGENTS.md) and shipping a fake
  * camera screen would be worse than saying what is coming.
  */
 export default function ScanPage() {

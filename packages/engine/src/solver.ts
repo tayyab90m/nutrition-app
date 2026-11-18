@@ -54,13 +54,13 @@ function slotKcalOf(options: SolveOptions, slot: MealSlot): number {
   return options.targets.kcal * (sharesOf(options)[slot] ?? 0);
 }
 
-/** Acceptance window from PLAN.md §5: kcal ±5%, protein ±10 g. */
+/** Acceptance window from AGENTS.md: kcal ±5%, protein ±10 g. */
 export const KCAL_TOLERANCE = 0.05;
 export const PROTEIN_TOLERANCE_G = 10;
 
 /**
  * Target cost per tier, as a share of the user's stated daily food spend
- * (PLAN.md §5). Economic and medium are ceilings to stay under; premium is a
+ * (AGENTS.md). Economic and medium are ceilings to stay under; premium is a
  * floor the tier is expected to pass — it is the "if money were easier" plan,
  * so it is not capped by what the user said they can spend.
  */
@@ -241,7 +241,7 @@ export function solveDayPlan(options: SolveOptions): DayPlan {
  * Which dishes may fill a slot in this tier.
  *
  * The three tiers have to be three real choices — "same kcal and macros,
- * different ingredients and cost" (PLAN.md §5). Left purely to scoring, a
+ * different ingredients and cost" (AGENTS.md). Left purely to scoring, a
  * low-protein target makes the cheapest dishes win in every tier and medium
  * comes out identical to economic. So the main meals come from the tier's own
  * dishes when it has any; breakfast and snacks may come from any tier at or

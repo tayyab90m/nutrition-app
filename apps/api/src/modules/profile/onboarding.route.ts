@@ -12,7 +12,7 @@ import { buildTargetsService } from "../targets/targets.service";
 import { toPublicTarget } from "../targets/targets.service";
 
 /**
- * Onboarding itself is a scripted state machine on the client (CLAUDE.md:
+ * Onboarding itself is a scripted state machine on the client (AGENTS.md:
  * phase 1 uses no LLM), and it has to keep working with no account and no
  * network. So the server does not own the script — it validates an answer and
  * says what it still needs, and `complete` writes the whole thing down.

@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { MEDICAL_DISCLAIMER } from "@nutrifree/engine";
 
 /**
- * PLAN.md §14: data minimisation, an export endpoint, a delete endpoint and a
+ * AGENTS.md: data minimisation, an export endpoint, a delete endpoint and a
  * consent log. The consent trail deliberately outlives the user row — a
  * deletion is itself an event worth being able to prove.
  */

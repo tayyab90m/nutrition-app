@@ -2,10 +2,10 @@ import { ACTIVITY_MULTIPLIERS, tdee } from "./activity";
 import { bmi, healthyWeightRangeKg, restingEnergy } from "./body";
 import type { Goal, Macros, Profile, Sex, Targets } from "./types";
 
-/** Calorie floors from CLAUDE.md. Never prescribe below these. */
+/** Calorie floors from AGENTS.md. Never prescribe below these. */
 export const KCAL_FLOOR: Record<Sex, number> = { female: 1200, male: 1500 };
 
-/** Midpoints of the PLAN.md §5 ranges, so output is deterministic. */
+/** Fixed adjustments so output is deterministic. */
 export const GOAL_KCAL_ADJUSTMENT: Record<Goal, number> = {
   lose: -0.175, // TDEE − 15–20%
   gain: 0.125, // TDEE + 10–15%
@@ -13,7 +13,7 @@ export const GOAL_KCAL_ADJUSTMENT: Record<Goal, number> = {
   maintain: 0,
 };
 
-/** Extra cut for recomp when body fat is high (PLAN.md §5). */
+/** Extra cut for recomp when body fat is high. */
 const SHAPE_HIGH_BF_ADJUSTMENT = -0.075;
 const HIGH_BF_THRESHOLD: Record<Sex, number> = { male: 20, female: 28 };
 
@@ -46,7 +46,7 @@ const PROTEIN_FLOOR_G_PER_KG = 1.4;
  * The single source of truth for a user's numbers.
  *
  * Deterministic and side-effect free: same profile in, same targets out.
- * The LLM never computes these — it only phrases them (CLAUDE.md).
+ * The LLM never computes these — it only phrases them (AGENTS.md).
  */
 export function computeTargets(profile: Profile): Targets {
   const { bmr, formula } = restingEnergy(profile);
@@ -158,7 +158,7 @@ function paceFor(profile: Profile): { min: number; max: number } {
 }
 
 /**
- * Weekly check (PLAN.md §5): if the 7-day trend is off by more than half the
+ * If the 7-day trend is off by more than half the
  * target pace, move calories by 100–150. Returns the new calorie figure.
  */
 export function adaptKcal(input: {

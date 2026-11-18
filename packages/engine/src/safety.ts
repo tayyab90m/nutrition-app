@@ -28,7 +28,7 @@ export interface SafetyAssessment {
 }
 
 /**
- * PLAN.md §6: under 18, pregnant/breastfeeding, diabetic, ED history, BMI < 17
+ * AGENTS.md: under 18, pregnant/breastfeeding, diabetic, ED history, BMI < 17
  * → stop prescribing numbers and recommend a professional.
  */
 export function assessSafety(profile: Profile): SafetyAssessment {

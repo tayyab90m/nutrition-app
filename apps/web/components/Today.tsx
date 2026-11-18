@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { useDerived } from "@/lib/derive";
 import { todayIso, useDraft, useStore } from "@/lib/store";
+import { moneyOf, TIER_LABEL } from "@/lib/tiers";
 import { LogFood } from "./LogFood";
 import { CalorieRing, MacroBar } from "./Rings";
 import { NumbersCard } from "./NumbersCard";
@@ -288,6 +289,8 @@ export function Today() {
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-display text-base font-medium">Today&apos;s meals</h2>
             <span className="tnum text-sm font-medium text-feature-accent">
+              {day?.tier ? TIER_LABEL[day.tier] : null}
+              {day?.tier ? " · " : null}
               {doneCount}/{day?.meals.length ?? 0}
             </span>
           </div>
@@ -334,7 +337,7 @@ export function Today() {
                       </span>
                       <span className="tnum block text-xs text-feature-soft">
                         <span className="capitalize">{meal.slot}</span> ·{" "}
-                        {meal.servings} servings
+                        {meal.servings} servings · {moneyOf(meal.cost, draft.region)}
                       </span>
                     </span>
                     <span className="tnum whitespace-nowrap text-xs font-medium text-feature-accent">

@@ -8,6 +8,7 @@ import {
   type Sex,
 } from "@nutrifree/engine";
 import { countryOf } from "@nutrifree/data";
+import { moneyOf, pricingRegionOf } from "./tiers";
 
 /**
  * Phase 1 onboarding is a scripted state machine, not an LLM (CLAUDE.md).
@@ -28,6 +29,8 @@ export interface Draft {
   weightKg?: number;
   activity?: ActivityLevel;
   goal?: Goal;
+  /** Stated daily food spend, in the currency the dishes are quoted in. */
+  dailyBudget?: number;
   dietary: DietaryRules;
   pregnantOrBreastfeeding?: boolean;
   eatingDisorderHistory?: boolean;
@@ -326,7 +329,7 @@ export const STEPS: Step[] = [
   {
     id: "health",
     label: "Health",
-    prompt: () => "Last check — does any of this apply to you?",
+    prompt: () => "Does any of this apply to you?",
     note: () =>
       "If it does, I'll hand you over to a professional instead of setting numbers. That's the safe answer, not a brush-off.",
     input: (draft) => ({
@@ -349,6 +352,36 @@ export const STEPS: Step[] = [
         .map((p) => HEALTH_OPTIONS.find((o) => o.value === p)?.label ?? p)
         .join(", ");
     },
+  },
+  {
+    id: "budget",
+    label: "Daily food budget",
+    prompt: () => "How much can you spend on food in a day?",
+    note: (draft) => {
+      const pricing = pricingRegionOf(draft.region);
+      return `Your budget guides the cost of your meal plans. Prices are in ${pricing.symbol}.`;
+    },
+    input: (draft) => {
+      const pricing = pricingRegionOf(draft.region);
+      return {
+        kind: "slider",
+        min: pricing.budgetRange.min,
+        max: pricing.budgetRange.max,
+        step: pricing.budgetRange.step,
+        initial: pricing.defaultDailyBudget,
+        suffix: pricing.symbol,
+      };
+    },
+    apply: (draft, value) => {
+      const budget = asNumber(value);
+      if (budget && budget > 0) draft.dailyBudget = budget;
+    },
+    answerLabel: (value, draft) => {
+      const budget = asNumber(value);
+      if (!budget) return "I'll decide as I go";
+      return `${moneyOf(budget, draft.region)} a day`;
+    },
+    skipLabel: "Skip",
   },
 ];
 

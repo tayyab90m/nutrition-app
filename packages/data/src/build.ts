@@ -18,8 +18,15 @@ export interface RecipeSpec {
   /** Defaults to true; set false for pork, alcohol or non-halal meat. */
   halal?: boolean;
   allergens?: string[];
-  /** [name, grams for one serving, aisle] */
-  ing: [string, number, Aisle][];
+  /**
+   * [name, grams for one serving, aisle, how it is counted].
+   * The fourth entry is for things people count rather than weigh — eggs,
+   * slices, bananas — and is the grams of one of them.
+   */
+  ing: (
+    | [string, number, Aisle]
+    | [string, number, Aisle, { label: string; grams: number }]
+  )[];
   method: string[];
   minServings?: number;
   maxServings?: number;
@@ -50,10 +57,11 @@ export function buildRecipes(
       vegan,
       halal: spec.halal ?? true,
       allergens: spec.allergens ?? [],
-      ingredients: spec.ing.map(([name, grams, aisle]) => ({
+      ingredients: spec.ing.map(([name, grams, aisle, unit]) => ({
         name,
         grams,
         aisle,
+        ...(unit ? { unit } : {}),
       })),
       method: spec.method,
       minServings: spec.minServings ?? 0.5,

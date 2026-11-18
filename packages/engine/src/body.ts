@@ -36,7 +36,7 @@ export function classifyBmi(value: number): BmiClass {
 
 /**
  * Deurenberg body-fat estimate from BMI, age and sex. Population-level only —
- * always surfaced as a range, never as a measurement (PLAN.md §4).
+ * always surfaced as a range, never as a measurement (AGENTS.md).
  */
 export function estimateBodyFatPct(profile: {
   weightKg: number;

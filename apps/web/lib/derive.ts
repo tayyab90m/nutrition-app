@@ -1,6 +1,10 @@
 "use client";
 
-import { recipesForRegion, regionOf, type Region } from "@nutrifree/data";
+import {
+  countryOf,
+  poolRegionFor,
+  recipesForCountry,
+} from "@nutrifree/data";
 import {
   assessSafety,
   bmi as bmiOf,
@@ -16,13 +20,15 @@ import {
   type Profile,
   type SafetyAssessment,
   type Targets,
+  type Tier,
 } from "@nutrifree/engine";
 import { useMemo } from "react";
 import { profileOf, type Draft } from "./onboarding";
 import { useDraft, useStore } from "./store";
+import { pricingRegionOf, TIERS } from "./tiers";
 
 export interface Derived {
-  region: Region;
+  region: ReturnType<typeof pricingRegionOf>;
   profile?: Profile;
   safety?: SafetyAssessment;
   /** Undefined when the safety rails block prescribing numbers. */
@@ -31,7 +37,9 @@ export interface Derived {
   bmiClass?: BmiClass;
   bodyFat?: { min: number; max: number; mid: number };
   healthyWeight?: { min: number; max: number };
-  /** Breakfast, lunch and dinner for today. */
+  /** All three price tiers that solved. */
+  days?: Partial<Record<Tier, DayPlan>>;
+  /** The currently selected tier's day. */
   day?: DayPlan;
   /** Set when no meals could be found under the user's rules. */
   mealProblem?: string;
@@ -48,9 +56,10 @@ export function derive(
     excludedRecipeIds: string[];
     dayNonce: number;
     recentBySlot: Record<string, string[]>;
+    tier: Tier;
   },
 ): Derived {
-  const region = regionOf(draft.region);
+  const region = pricingRegionOf(draft.region);
   const profile = profileOf(draft);
   if (!profile) return { region };
 
@@ -66,7 +75,7 @@ export function derive(
     healthyWeight: healthyWeightRangeKg(profile.heightCm),
   };
 
-  // CLAUDE.md: when a safety rail trips, stop prescribing numbers entirely.
+  // AGENTS.md: when a safety rail trips, stop prescribing numbers entirely.
   if (safety.blockPrescription) return shared;
 
   const targets = computeTargets(profile);
@@ -75,27 +84,45 @@ export function derive(
     excludedRecipeIds: options.excludedRecipeIds,
   };
 
-  try {
-    // No tier and no budget: meals are chosen for the body and the goal, and
-    // every dish the user can eat competes on nutrition alone.
-    const day = solveDayPlan({
-      pool: recipesForRegion(region.code),
-      targets,
-      region: region.code,
-      dietary,
-      // "Not this one" rotates the slot forward instead of losing the dish.
-      avoidBySlot: options.recentBySlot,
-      slots: THREE_MEAL_SHARE,
-      seed: `${options.seed}|${options.dayNonce}`,
-    });
-    return { ...shared, targets, day };
-  } catch (error) {
-    const problem =
-      error instanceof NoFeasiblePlanError
-        ? `I've run out of ${region.name} dishes that fit your rules — there's nothing left for ${error.slot}. Put a skipped meal back, or loosen one restriction.`
-        : "Something went wrong picking your meals.";
-    return { ...shared, targets, mealProblem: problem };
+  const solveOptions = {
+    pool: recipesForCountry(draft.region),
+    targets,
+    region: poolRegionFor(draft.region),
+    dietary,
+    avoidBySlot: options.recentBySlot,
+    slots: THREE_MEAL_SHARE,
+    seed: `${options.seed}|${options.dayNonce}`,
+    ...(draft.dailyBudget && draft.dailyBudget > 0
+      ? { dailyBudget: draft.dailyBudget }
+      : {}),
+  };
+
+  const days: Partial<Record<Tier, DayPlan>> = {};
+  let lastProblem: string | undefined;
+
+  for (const tier of TIERS) {
+    try {
+      days[tier] = solveDayPlan({ ...solveOptions, tier });
+    } catch (error) {
+      lastProblem =
+        error instanceof NoFeasiblePlanError
+          ? `I've run out of ${countryOf(draft.region).name} dishes that fit your rules — there's nothing left for ${error.slot}${error.tier ? ` on the ${error.tier} plan` : ""}. Put a skipped meal back, or loosen one restriction.`
+          : "Something went wrong picking your meals.";
+    }
   }
+
+  const available = TIERS.filter((tier) => days[tier]);
+  const fallback = available[0];
+  if (!fallback) {
+    return {
+      ...shared,
+      targets,
+      mealProblem: lastProblem ?? "I couldn't pick your meals.",
+    };
+  }
+
+  const selected = days[options.tier] ? options.tier : fallback;
+  return { ...shared, targets, days, day: days[selected] };
 }
 
 export function useDerived(): Derived {
@@ -104,18 +131,17 @@ export function useDerived(): Derived {
   const excludedRecipeIds = useStore((s) => s.excludedRecipeIds);
   const recentBySlot = useStore((s) => s.recentBySlot);
   const dayNonce = useStore((s) => s.dayNonce);
-
-  // These selectors hand back a fresh reference on every render, so the memo
-  // keys off stable strings of their contents rather than the objects
-  // themselves (CLAUDE.md on stable snapshots). Hoisted into variables because
-  // the lint rule cannot statically check an expression in the dependency list.
-  const draftKey = JSON.stringify(draft);
-  const excludedKey = excludedRecipeIds.join(",");
-  const recentKey = JSON.stringify(recentBySlot);
+  const tier = useStore((s) => s.tier);
 
   return useMemo(
-    () => derive(draft, { seed, excludedRecipeIds, dayNonce, recentBySlot }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [draftKey, seed, excludedKey, dayNonce, recentKey],
+    () =>
+      derive(draft, {
+        seed,
+        excludedRecipeIds,
+        dayNonce,
+        recentBySlot,
+        tier,
+      }),
+    [draft, seed, excludedRecipeIds, dayNonce, recentBySlot, tier],
   );
 }

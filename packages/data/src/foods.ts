@@ -1,5 +1,5 @@
 /**
- * A small seed food table for text logging, stored per 100 g as CLAUDE.md
+ * A small seed food table for text logging, stored per 100 g as AGENTS.md
  * requires. Replaced by the USDA + Open Food Facts import in phase 0 step 4;
  * the shape deliberately matches `food_nutrients` so the swap is a data change.
  */

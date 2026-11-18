@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
 const withSerwist = withSerwistInit({
   swSrc: "app/sw.ts",
   swDest: "public/sw.js",
-  // The coach must work offline after the first load (PLAN.md §13).
+  // The coach must work offline after the first load (AGENTS.md).
   disable: process.env.NODE_ENV === "development",
 });
 

@@ -35,7 +35,7 @@ const INCLUDE = {
   portions: { select: { label: true, grams: true }, orderBy: { grams: "asc" } },
 } as const;
 
-/** Amounts are stored per 100 g against USDA nutrient ids (CLAUDE.md). */
+/** Amounts are stored per 100 g against USDA nutrient ids (AGENTS.md). */
 function toPublicFood(row: FoodRow): PublicFood {
   const amount = (nutrientId: number) =>
     row.nutrients.find((n) => n.nutrientId === nutrientId)?.amountPer100g ?? 0;

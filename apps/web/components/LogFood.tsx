@@ -6,9 +6,7 @@ import { useStore } from "@/lib/store";
 import { Button, Card, Chip, SectionTitle } from "./ui";
 
 /**
- * Text logging — first-class in phase 1, because photo logging covers only a
- * third of logged calories even where it exists (PLAN.md §2). Barcode scanning
- * lands with the on-device work in phase 2.
+ * Text logging uses the local food catalog in phase 1.
  */
 export function LogFood() {
   const [query, setQuery] = useState("");

@@ -1,0 +1,32 @@
+# NutriFree architecture and project instructions
+
+NutriFree is a free, installable nutrition coach. The core flow works offline and without an account. Keep marginal cost per user near zero and keep the coach free of ads and trackers. Analytics, if introduced, use self-hosted PostHog.
+
+Read this file before non-trivial changes. Update it when changing the architecture or product scope. See the [frontend guide](apps/web/README.md) and the [backend guide](apps/api/README.md) for setup, app flow and deployment.
+
+## Architecture
+
+- The pnpm and Turborepo workspace uses strict TypeScript. Use extensionless relative imports because workspace packages ship as TypeScript source.
+- `apps/web` uses Next.js 15 App Router, React 19, Tailwind, Zustand and Serwist. Scripted onboarding, planning and logging run in the browser. Zustand selectors must return stable references. Select stored values and derive arrays or objects separately.
+- `apps/api` uses Fastify 5. The REST API provides identity, persistence and future sync. Guests can upgrade in place, and retryable writes use idempotency keys.
+- `packages/engine` owns nutrition formulas and meal solving. The browser and API share this deterministic package. Keep it free of I/O, framework imports and `any`. Cover every formula with hand-computed Vitest expectations. The API parity tests verify that its outputs match the engine.
+- `packages/data` provides regional recipes, prices and seed foods. It can import engine types. The engine remains independent and receives recipe pools as inputs.
+- `packages/db` owns the Prisma schema and migrations for PostgreSQL 16 with `pg_trgm` search. Core data includes users, device sessions, profiles, target history, plans and meals, food logs, weigh-ins, and consent records. Redis can share rate limits across API instances.
+
+## Nutrition and safety
+
+- The engine derives TDEE from resting energy and activity. It uses Mifflin–St Jeor or Katch–McArdle when body-fat data is available, then applies goal adjustments, calorie floors and macro targets. See [body.ts](packages/engine/src/body.ts), [activity.ts](packages/engine/src/activity.ts) and [targets.ts](packages/engine/src/targets.ts) for formulas and constants.
+- Calorie floors are 1,200 kcal for women and 1,500 kcal for men. For users under 18, pregnancy or breastfeeding, diabetes, eating-disorder history or BMI below 17, withhold prescribed numbers and recommend a professional.
+- Keep Economic, Medium and Premium as distinct choices. Prioritize each tier's dishes for mains where dietary rules allow. Economic and Medium use ceilings of 70% and 100% of stated daily spend. Premium aims for at least 150%. Compare assembled day costs, retain protein when saving money and disclose unmet targets. The solver aims for calories within 5% and protein within 10 g.
+- Store nutrients per 100 g keyed by USDA nutrient ID. Use USDA FoodData Central, Open Food Facts and national food tables. Publish a merged Open Food Facts database under ODbL and keep it separate from user data. Avoid paid nutrition APIs.
+- Keep coach copy warm, short and direct. Emphasize health and strength.
+
+## Planned work
+
+Phase 1 uses scripted onboarding and zero LLM calls. Pending work includes connecting the browser to the API, food data imports, barcode and photo logging, body scanning and localization. Keep scan photos on the device by default. Show estimates as ranges and ask the user to confirm. Any future upload requires explicit consent and a deletion path.
+
+Future chat can use `WS /v1/chat` and a shared `LLMProvider` interface. The model can call tools such as `get_targets`, `swap_meal`, `log_food` and `explain`. All calorie and macro computation stays in the engine.
+
+## Workspace checks
+
+Use Node 20+ and the pnpm version pinned in `package.json`. Run `pnpm install`, `pnpm typecheck` and `pnpm test` from the repository root. For the database-backed suite, follow the [backend test setup](apps/api/README.md#tests).

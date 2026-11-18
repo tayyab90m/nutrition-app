@@ -1,4 +1,4 @@
-/** Launch regions for phase 1 (PLAN.md §13). More are added by adding a pool. */
+/** Launch regions for phase 1 (AGENTS.md). More are added by adding a pool. */
 export interface Region {
   code: string;
   name: string;

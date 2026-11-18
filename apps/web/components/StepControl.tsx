@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  countryOf,
+  CUISINE_LABELS,
+  hasOwnCuisine,
+  searchCountries,
+  servedCuisineFor,
+} from "@nutrifree/data";
 import type { AnswerValue, StepInput } from "@/lib/onboarding";
 import { Button, Chip } from "./ui";
 
 /**
  * The input for one onboarding question. Keyboard is always available and
- * every control is at least 44px tall (PLAN.md §7, WCAG 2.2 AA target size).
+ * every control is at least 44px tall.
  */
 export function StepControl({
   input,
@@ -80,6 +87,14 @@ export function StepControl({
           onSubmit={onSubmit}
         />
       );
+    case "country":
+      return (
+        <CountryControl
+          input={input}
+          initial={typeof initial === "string" ? initial : ""}
+          onSubmit={onSubmit}
+        />
+      );
     case "slider":
       return (
         <SliderControl
@@ -90,6 +105,78 @@ export function StepControl({
         />
       );
   }
+}
+
+/**
+ * Type a couple of letters, pick a country. There are nearly two hundred, so
+ * a list of chips is not an option and a native <select> is miserable on a
+ * phone. Suggestions start at two characters, which is also exactly an ISO
+ * code.
+ */
+function CountryControl({
+  input,
+  initial,
+  onSubmit,
+}: {
+  input: Extract<StepInput, { kind: "country" }>;
+  initial: string;
+  onSubmit: (value: AnswerValue) => void;
+}) {
+  const [query, setQuery] = useState(() =>
+    initial ? countryOf(initial).name : "",
+  );
+  const matches = useMemo(() => searchCountries(query), [query]);
+  const listId = "country-suggestions";
+
+  return (
+    <div className="space-y-2">
+      <label htmlFor="country-input" className="sr-only">
+        Country
+      </label>
+      <input
+        id="country-input"
+        type="text"
+        autoComplete="country-name"
+        autoCapitalize="words"
+        spellCheck={false}
+        value={query}
+        placeholder={input.placeholder}
+        onChange={(event) => setQuery(event.target.value)}
+        role="combobox"
+        aria-expanded={matches.length > 0}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        className="min-h-12 w-full rounded-2xl border border-border bg-surface px-4 text-base text-ink outline-none transition focus:border-brand"
+      />
+
+      {query.trim().length >= 2 && matches.length === 0 ? (
+        <p className="px-1 text-sm text-ink-soft">
+          No country by that name. Try another spelling.
+        </p>
+      ) : null}
+
+      <ul id={listId} role="listbox" className="space-y-1.5">
+        {matches.map((country) => (
+          <li key={country.code} role="option" aria-selected={false}>
+            <button
+              type="button"
+              onClick={() => onSubmit(country.code)}
+              className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-border bg-surface-2 px-4 text-left text-sm font-medium transition hover:border-border-strong"
+            >
+              <span>{country.name}</span>
+              {/* Said up front, so nobody picks a country expecting dishes we
+                  have not written. */}
+              {hasOwnCuisine(country.code) ? null : (
+                <span className="shrink-0 text-xs font-normal text-ink-faint">
+                  {CUISINE_LABELS[servedCuisineFor(country.code)]} meals
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function TextControl({

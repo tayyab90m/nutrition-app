@@ -7,10 +7,11 @@ import {
   type Profile,
   type Sex,
 } from "@nutrifree/engine";
-import { regionOf, REGIONS } from "@nutrifree/data";
+import { countryOf } from "@nutrifree/data";
+import { moneyOf, pricingRegionOf } from "./tiers";
 
 /**
- * Phase 1 onboarding is a scripted state machine, not an LLM (CLAUDE.md).
+ * Phase 1 onboarding is a scripted state machine, not an LLM (AGENTS.md).
  * Each step is one question, every step can be skipped, and the whole thing is
  * data so the chat transcript, the back button and the profile editor in /me
  * all read from the same definition.
@@ -28,6 +29,8 @@ export interface Draft {
   weightKg?: number;
   activity?: ActivityLevel;
   goal?: Goal;
+  /** Stated daily food spend, in the currency the dishes are quoted in. */
+  dailyBudget?: number;
   dietary: DietaryRules;
   pregnantOrBreastfeeding?: boolean;
   eatingDisorderHistory?: boolean;
@@ -39,6 +42,10 @@ export type StepInput =
   | { kind: "chips"; options: ChoiceOption[] }
   | { kind: "cards"; options: ChoiceOption[] }
   | { kind: "multi"; options: ChoiceOption[]; noneLabel: string }
+  | {
+      kind: "country";
+      placeholder: string;
+    }
   | {
       kind: "slider";
       min: number;
@@ -164,17 +171,14 @@ export const STEPS: Step[] = [
         : "Which country are you shopping in?",
     note: () => "This sets which dishes and staples I plan your meals from.",
     input: () => ({
-      kind: "chips",
-      options: Object.values(REGIONS).map((region) => ({
-        value: region.code,
-        label: region.name,
-      })),
+      kind: "country",
+      placeholder: "Start typing your country",
     }),
     apply: (draft, value) => {
       const code = asString(value);
       if (code) draft.region = code;
     },
-    answerLabel: (value, draft) => regionOf(asString(value) ?? draft.region).name,
+    answerLabel: (value, draft) => countryOf(asString(value) ?? draft.region).name,
   },
   {
     id: "goal",
@@ -325,7 +329,7 @@ export const STEPS: Step[] = [
   {
     id: "health",
     label: "Health",
-    prompt: () => "Last check — does any of this apply to you?",
+    prompt: () => "Does any of this apply to you?",
     note: () =>
       "If it does, I'll hand you over to a professional instead of setting numbers. That's the safe answer, not a brush-off.",
     input: (draft) => ({
@@ -348,6 +352,36 @@ export const STEPS: Step[] = [
         .map((p) => HEALTH_OPTIONS.find((o) => o.value === p)?.label ?? p)
         .join(", ");
     },
+  },
+  {
+    id: "budget",
+    label: "Daily food budget",
+    prompt: () => "How much can you spend on food in a day?",
+    note: (draft) => {
+      const pricing = pricingRegionOf(draft.region);
+      return `Your budget guides the cost of your meal plans. Prices are in ${pricing.symbol}.`;
+    },
+    input: (draft) => {
+      const pricing = pricingRegionOf(draft.region);
+      return {
+        kind: "slider",
+        min: pricing.budgetRange.min,
+        max: pricing.budgetRange.max,
+        step: pricing.budgetRange.step,
+        initial: pricing.defaultDailyBudget,
+        suffix: pricing.symbol,
+      };
+    },
+    apply: (draft, value) => {
+      const budget = asNumber(value);
+      if (budget && budget > 0) draft.dailyBudget = budget;
+    },
+    answerLabel: (value, draft) => {
+      const budget = asNumber(value);
+      if (!budget) return "I'll decide as I go";
+      return `${moneyOf(budget, draft.region)} a day`;
+    },
+    skipLabel: "Skip",
   },
 ];
 

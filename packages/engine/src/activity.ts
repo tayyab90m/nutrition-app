@@ -1,6 +1,6 @@
 import type { ActivityLevel } from "./types";
 
-/** PLAN.md §5: TDEE = BMR × activity multiplier. */
+/** AGENTS.md: TDEE = BMR × activity multiplier. */
 export const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
   sedentary: 1.2,
   light: 1.375,

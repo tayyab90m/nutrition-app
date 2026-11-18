@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Plan, PlanMeal, Prisma } from "@nutrifree/db";
-import { ALL_RECIPES, regionOf } from "@nutrifree/data";
+import { countryOf, poolRegionFor, recipesForCountry } from "@nutrifree/data";
 import {
   solveAllTiers,
   solveDayPlan,
@@ -37,14 +37,16 @@ export function buildPlansService(fastify: FastifyInstance) {
       ? { kcal: stored.kcal, proteinG: stored.proteinG }
       : (await targetsService.compute(userId, { persist: false })).targets;
 
-    const region = regionOf(row.region);
+    const country = countryOf(row.region);
     return {
       targetId: stored?.id ?? null,
-      region,
+      country,
       options: {
-        pool: ALL_RECIPES,
+        // The same country-to-cuisine mapping the client uses, so a profile
+        // planned here and planned offline cannot come out different.
+        pool: recipesForCountry(row.region),
         targets: { kcal: targets.kcal, proteinG: targets.proteinG },
-        region: region.code,
+        region: poolRegionFor(row.region),
         ...(profile.dietary ? { dietary: profile.dietary } : {}),
         ...(row.dailyBudget !== null ? { dailyBudget: row.dailyBudget } : {}),
         seed: seed ?? userId,
@@ -107,7 +109,7 @@ export function buildPlansService(fastify: FastifyInstance) {
     userId: string,
     input: { tier?: Tier; seed?: string },
   ) {
-    const { options, region, targetId } = await solveInputs(userId, input.seed);
+    const { options, country, targetId } = await solveInputs(userId, input.seed);
     const seed = options.seed;
     const budget = options.dailyBudget ?? null;
 
@@ -134,7 +136,7 @@ export function buildPlansService(fastify: FastifyInstance) {
       ),
     );
 
-    return { plans: stored, region };
+    return { plans: stored, country };
   }
 
   /** Rebuild the engine's `DayPlan` from stored rows, exactly as solved. */

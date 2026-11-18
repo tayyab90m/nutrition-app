@@ -78,7 +78,7 @@ describe("tdee", () => {
     expect(tdee(1710, "moderate")).toBeCloseTo(2650.5, 6);
   });
 
-  it("keeps the PLAN.md multipliers", () => {
+  it("uses the configured activity multipliers", () => {
     expect(ACTIVITY_MULTIPLIERS).toEqual({
       sedentary: 1.2,
       light: 1.375,

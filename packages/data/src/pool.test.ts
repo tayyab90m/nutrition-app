@@ -5,12 +5,14 @@ import {
   solveAllTiers,
   solveDayPlan,
   THREE_MEAL_SHARE,
+  type DietaryRules,
   type Goal,
   type Profile,
   type Tier,
 } from "@nutrifree/engine";
 import { describe, expect, it } from "vitest";
 import { ALL_RECIPES, recipesForRegion, REGIONS } from "./index";
+import { COUNTRIES, poolRegionFor, recipesForCountry } from "./countries";
 import { nutritionFor, searchFoods, SEED_FOODS } from "./foods";
 
 const REGION_CODES = Object.keys(REGIONS);
@@ -340,4 +342,46 @@ describe("seed food table", () => {
     // 155 kcal per 100 g → one 50 g egg is 78 kcal
     expect(nutritionFor(egg, 50).kcal).toBe(78);
   });
+});
+
+describe("no one is left without a plan", () => {
+  // 241 of 1312 country-and-diet combinations used to come back with no
+  // feasible day: the GB pool had no gluten-free breakfast at all, and the
+  // single vegan gluten-free main got taken by an earlier slot.
+  const profile: Profile = {
+    heightCm: 175,
+    weightKg: 82,
+    age: 31,
+    sex: "male",
+    activity: "moderate",
+    goal: "lose",
+  };
+  const targets = computeTargets(profile);
+
+  const diets: [string, DietaryRules][] = [
+    ["none", {}],
+    ["halal", { halal: true }],
+    ["vegetarian", { vegetarian: true }],
+    ["vegan", { vegan: true }],
+    ["vegan and halal", { vegan: true, halal: true }],
+    ["nut allergy", { allergies: ["nuts"] }],
+    ["gluten and dairy", { allergies: ["gluten", "dairy"] }],
+    ["vegan and gluten", { vegan: true, allergies: ["gluten"] }],
+  ];
+
+  for (const [label, dietary] of diets) {
+    it(`feeds every country on: ${label}`, () => {
+      for (const country of COUNTRIES) {
+        const day = solveDayPlan({
+          pool: recipesForCountry(country.code),
+          targets,
+          region: poolRegionFor(country.code),
+          slots: THREE_MEAL_SHARE,
+          dietary,
+          seed: country.code,
+        });
+        expect(day.meals.length, `${country.name} on ${label}`).toBe(3);
+      }
+    });
+  }
 });

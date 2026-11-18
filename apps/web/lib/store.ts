@@ -4,6 +4,7 @@ import { DEFAULT_REGION, guessRegion } from "@nutrifree/data";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { Tier } from "@nutrifree/engine";
 import {
   buildDraft,
   nextStep,
@@ -11,6 +12,7 @@ import {
   type AnswerMap,
   type AnswerValue,
 } from "./onboarding";
+import { isTier, pricingRegionOf } from "./tiers";
 
 export interface FoodLogEntry {
   id: string;
@@ -37,6 +39,8 @@ interface NutriState {
   seed: string;
   /** Bumped when the user asks for a different day's meals. */
   dayNonce: number;
+  /** Which of the three priced plans is showing. */
+  tier: Tier;
   logs: FoodLogEntry[];
   weighIns: WeighIn[];
   excludedRecipeIds: string[];
@@ -58,6 +62,7 @@ interface NutriState {
   /** "Not this one" — rotate the slot on to the next dish. */
   swapSlot: (slot: string, recipeId: string) => void;
   reshuffleDay: () => void;
+  setTier: (tier: Tier) => void;
   clearExclusions: () => void;
   setHydrated: () => void;
 }
@@ -85,6 +90,7 @@ export const useStore = create<NutriState>()(
       region: DEFAULT_REGION,
       seed: newId(),
       dayNonce: 0,
+      tier: "medium",
       recentBySlot: {},
       logs: [],
       weighIns: [],
@@ -96,6 +102,13 @@ export const useStore = create<NutriState>()(
           const answers = { ...state.answers, [stepId]: value };
           const region =
             stepId === "region" && typeof value === "string" ? value : state.region;
+          if (
+            "budget" in answers &&
+            region !== state.region &&
+            pricingRegionOf(region).symbol !== pricingRegionOf(state.region).symbol
+          ) {
+            answers.budget = null;
+          }
           return { answers, region };
         }),
 
@@ -118,6 +131,7 @@ export const useStore = create<NutriState>()(
           recentBySlot: {},
           seed: newId(),
           dayNonce: 0,
+          tier: "medium",
         }),
 
       addLog: (entry) =>
@@ -176,6 +190,8 @@ export const useStore = create<NutriState>()(
 
       reshuffleDay: () => set((state) => ({ dayNonce: state.dayNonce + 1 })),
 
+      setTier: (tier) => set({ tier }),
+
       setHydrated: () => set({ hydrated: true }),
     }),
     {
@@ -185,13 +201,20 @@ export const useStore = create<NutriState>()(
         void _h;
         return rest;
       },
-      merge: (persisted, current) => ({
-        ...current,
-        ...(persisted as Partial<NutriState>),
-        // Added after v1 shipped: a browser with older saved state has none.
-        recentBySlot:
-          (persisted as Partial<NutriState>)?.recentBySlot ?? current.recentBySlot,
-      }),
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<NutriState> | undefined;
+        const answers = saved?.answers ?? current.answers;
+        return {
+          ...current,
+          ...saved,
+          // Health was the final question for existing profiles.
+          answers: "health" in answers && !("budget" in answers)
+            ? { ...answers, budget: null }
+            : answers,
+          recentBySlot: saved?.recentBySlot ?? current.recentBySlot,
+          tier: isTier(saved?.tier) ? saved.tier : current.tier,
+        };
+      },
       onRehydrateStorage: () => (state) => {
         // First run: guess the country from the browser before anything renders.
         if (state && Object.keys(state.answers).length === 0) {
@@ -214,7 +237,7 @@ export function useHydrated(): boolean {
 export function useDraft() {
   const answers = useStore((s) => s.answers);
   const region = useStore((s) => s.region);
-  return buildDraft(answers, region);
+  return useMemo(() => buildDraft(answers, region), [answers, region]);
 }
 
 export function useNextStep() {

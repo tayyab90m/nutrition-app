@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "NutriFree — your free nutrition coach",
+    name: "NutriFree Nutrition Coach",
     short_name: "NutriFree",
     description:
       "Your calories and macros worked out properly, and three meals a day chosen for your body and your goal.",

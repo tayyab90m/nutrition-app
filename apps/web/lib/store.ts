@@ -1,14 +1,14 @@
 "use client";
 
-import { DEFAULT_REGION, guessRegion } from "@nutrifree/data";
+import { DEFAULT_REGION, guessRegion, recipeServingGrams } from "@nutrifree/data";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Tier } from "@nutrifree/engine";
+import type { Goal, MealSlot, PlannedMeal, Tier } from "@nutrifree/engine";
 import {
+  askedSteps,
   buildDraft,
   nextStep,
-  STEPS,
   type AnswerMap,
   type AnswerValue,
 } from "./onboarding";
@@ -25,6 +25,7 @@ export interface FoodLogEntry {
   fatG: number;
   carbsG: number;
   source: "search" | "plan" | "manual";
+  plannedMeal?: { slot: MealSlot; recipeId: string };
 }
 
 export interface WeighIn {
@@ -53,9 +54,11 @@ interface NutriState {
   hydrated: boolean;
 
   answer: (stepId: string, value: AnswerValue) => void;
+  confirmMeasurements: (heightCm: number, weightKg: number, goal?: Goal) => void;
   undoLast: () => void;
   resetOnboarding: () => void;
   addLog: (entry: Omit<FoodLogEntry, "id" | "date"> & { date?: string }) => void;
+  logPlannedMeal: (meal: PlannedMeal) => void;
   removeLog: (id: string) => void;
   addWeighIn: (weightKg: number) => void;
   excludeRecipe: (recipeId: string) => void;
@@ -70,6 +73,10 @@ interface NutriState {
 export function todayIso(date = new Date()): string {
   const offset = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+}
+
+export function isPlannedMealLogged(logs: FoodLogEntry[], meal: PlannedMeal): boolean {
+  return logs.some(({ plannedMeal }) => plannedMeal?.slot === meal.slot && plannedMeal.recipeId === meal.recipe.id);
 }
 
 function newId(): string {
@@ -112,10 +119,12 @@ export const useStore = create<NutriState>()(
           return { answers, region };
         }),
 
+      confirmMeasurements: (height, weight, goal) =>
+        set((state) => ({ answers: { ...state.answers, height, weight, ...(goal ? { goal } : {}) } })),
+
       undoLast: () =>
         set((state) => {
-          const asked = STEPS.filter((s) => s.id in state.answers);
-          const last = asked[asked.length - 1];
+          const last = askedSteps(state.answers, state.region).at(-1)?.step;
           if (!last) return state;
           const { [last.id]: _removed, ...rest } = state.answers;
           void _removed;
@@ -141,6 +150,27 @@ export const useStore = create<NutriState>()(
             { ...entry, id: newId(), date: entry.date ?? todayIso() },
           ],
         })),
+
+      logPlannedMeal: (meal) =>
+        set((state) => {
+          const date = todayIso();
+          if (isPlannedMealLogged(state.logs.filter((log) => log.date === date), meal)) return state;
+
+          return {
+            logs: [...state.logs, {
+              id: newId(),
+              date,
+              label: meal.recipe.name,
+              grams: Math.round(recipeServingGrams(meal.recipe) * meal.servings),
+              kcal: meal.kcal,
+              proteinG: meal.proteinG,
+              fatG: meal.fatG,
+              carbsG: meal.carbsG,
+              source: "plan",
+              plannedMeal: { slot: meal.slot, recipeId: meal.recipe.id },
+            }],
+          };
+        }),
 
       removeLog: (id) =>
         set((state) => ({ logs: state.logs.filter((l) => l.id !== id) })),
@@ -203,14 +233,9 @@ export const useStore = create<NutriState>()(
       },
       merge: (persisted, current) => {
         const saved = persisted as Partial<NutriState> | undefined;
-        const answers = saved?.answers ?? current.answers;
         return {
           ...current,
           ...saved,
-          // Health was the final question for existing profiles.
-          answers: "health" in answers && !("budget" in answers)
-            ? { ...answers, budget: null }
-            : answers,
           recentBySlot: saved?.recentBySlot ?? current.recentBySlot,
           tier: isTier(saved?.tier) ? saved.tier : current.tier,
         };

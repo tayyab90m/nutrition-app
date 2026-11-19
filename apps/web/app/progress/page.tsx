@@ -2,10 +2,10 @@
 
 import { adaptKcal } from "@nutrifree/engine";
 import { useState } from "react";
-import Link from "next/link";
 import { useDerived } from "@/lib/derive";
-import { useDraft, useHydrated, useStore } from "@/lib/store";
-import { Button, Card, EmptyState, Pill, SectionTitle } from "@/components/ui";
+import { MEASUREMENT_BOUNDS } from "@/lib/onboarding";
+import { todayIso, useDraft, useHydrated, useStore } from "@/lib/store";
+import { Button, ButtonLink, Card, EmptyState, Pill, SectionTitle } from "@/components/ui";
 import { WeightChart } from "@/components/WeightChart";
 
 export default function ProgressPage() {
@@ -16,15 +16,24 @@ export default function ProgressPage() {
   const addWeighIn = useStore((s) => s.addWeighIn);
   const logs = useStore((s) => s.logs);
 
-  const [weight, setWeight] = useState<number | null>(null);
+  const [weight, setWeight] = useState<string>();
+  const [saved, setSaved] = useState(false);
 
   if (!hydrated) {
     return <div className="h-64 animate-pulse rounded-2xl bg-surface-2" />;
   }
 
-  const current = weight ?? draft.weightKg ?? 70;
-  const recent = average(weighIns.slice(-7).map((w) => w.weightKg));
-  const previous = average(weighIns.slice(-14, -7).map((w) => w.weightKg));
+  const initial = weighIns.find((entry) => entry.date === todayIso())?.weightKg;
+  const current = weight ?? (initial === undefined ? "" : String(initial));
+  const reading = Number(current);
+  const bounds = MEASUREMENT_BOUNDS.weight;
+  const valid = current !== "" && Number.isFinite(reading) && reading >= bounds.min && reading <= bounds.max;
+  const today = new Date();
+  const weekStart = daysAgo(today, 6);
+  const previousStart = daysAgo(today, 13);
+  const todayDate = todayIso(today);
+  const recent = average(weighIns.filter((entry) => entry.date >= weekStart && entry.date <= todayDate).map((entry) => entry.weightKg));
+  const previous = average(weighIns.filter((entry) => entry.date >= previousStart && entry.date < weekStart).map((entry) => entry.weightKg));
   const weeklyChange =
     recent !== undefined && previous !== undefined ? recent - previous : undefined;
 
@@ -46,39 +55,47 @@ export default function ProgressPage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
         <p className="text-sm text-ink-soft">
-          Weekly averages, because one morning tells you nothing.
+          Use weekly averages to see how your weight changes over time.
         </p>
       </header>
 
       <Card>
-        <SectionTitle hint="Same morning each week, after the toilet, before eating.">
+        <SectionTitle hint="For a consistent reading, weigh yourself under similar conditions each week.">
           Weigh in
         </SectionTitle>
-        <div className="flex items-baseline gap-2">
-          <output className="text-3xl font-semibold tabular-nums">
-            {current}
-            <span className="ml-1 text-base font-medium text-ink-soft">kg</span>
-          </output>
-        </div>
-        <input
-          type="range"
-          min={35}
-          max={200}
-          step={0.1}
-          value={current}
-          onChange={(event) => setWeight(Number(event.target.value))}
-          aria-label="Today's weight in kilograms"
-          className="mt-2"
-        />
-        <Button onClick={() => addWeighIn(current)} full>
-          Save today&apos;s weight
-        </Button>
+        <form className="space-y-3" onSubmit={(event) => {
+          event.preventDefault();
+          if (!valid) return;
+          addWeighIn(reading);
+          setSaved(true);
+        }}>
+          <label className="block text-sm font-medium">
+            Today&apos;s weight (kg)
+            <input
+              className="mt-1 block min-h-12 w-full rounded-xl border border-border bg-bg px-3 text-base"
+              type="number"
+              inputMode="decimal"
+              step="any"
+              {...bounds}
+              value={current}
+              onChange={(event) => {
+                setWeight(event.target.value);
+                setSaved(false);
+              }}
+              required
+            />
+          </label>
+          <Button type="submit" disabled={!valid} className="disabled:opacity-50" full>
+            {initial === undefined ? "Save today's weight" : "Update today's weight"}
+          </Button>
+          {saved ? <p role="status" className="text-sm text-brand">Saved today&apos;s weight.</p> : null}
+        </form>
       </Card>
 
       {weighIns.length === 0 ? (
         <EmptyState
           title="No weigh-ins yet"
-          body="Save one today, then again in a week. After two weeks I can tell whether your calories are right."
+          body="Record your first weigh-in today, then check in again next week."
         />
       ) : (
         <Card>
@@ -112,7 +129,9 @@ export default function ProgressPage() {
           <ul className="mt-4 divide-y divide-border text-sm">
             {[...weighIns].reverse().map((entry) => (
               <li key={entry.date} className="flex justify-between py-2">
-                <span className="text-ink-soft">{entry.date}</span>
+                <time dateTime={entry.date} className="text-ink-soft">
+                  {new Date(`${entry.date}T12:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" })}
+                </time>
                 <span className="font-medium tabular-nums">
                   {entry.weightKg.toFixed(1)} kg
                 </span>
@@ -135,27 +154,28 @@ export default function ProgressPage() {
       ) : weighIns.length > 0 ? (
         <Card>
           <p className="text-sm leading-relaxed text-ink-soft">
-            Two weeks of weigh-ins and I can judge your pace properly. Keep going.
+            Keep recording your weight weekly to see a clearer trend.
           </p>
         </Card>
       ) : null}
 
       <Card>
-        <SectionTitle hint="Photos and the silhouette trend arrive with the body scan.">
-          Also worth tracking
-        </SectionTitle>
+        <SectionTitle>Other ways to track progress</SectionTitle>
         <p className="text-sm leading-relaxed text-ink-soft">
-          Waist measurement once a month, and whether your lifts are going up.
-          Both tell you more than the scale.
+          Check your waist measurement monthly or track how your strength changes over time.
         </p>
         <div className="mt-3">
-          <Link href="/scan">
-            <Button variant="secondary">About the body scan</Button>
-          </Link>
+          <ButtonLink href="/scan" variant="secondary">Open body scan</ButtonLink>
         </div>
       </Card>
     </div>
   );
+}
+
+function daysAgo(today: Date, count: number): string {
+  const date = new Date(today);
+  date.setDate(date.getDate() - count);
+  return todayIso(date);
 }
 
 function average(values: number[]): number | undefined {

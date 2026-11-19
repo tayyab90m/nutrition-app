@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   countryOf,
   CUISINE_LABELS,
@@ -95,6 +95,15 @@ export function StepControl({
           onSubmit={onSubmit}
         />
       );
+    case "measurement":
+      return (
+        <MeasurementControl
+          input={input}
+          initial={typeof initial === "number" ? initial : undefined}
+          submitLabel={submitLabel}
+          onSubmit={onSubmit}
+        />
+      );
     case "slider":
       return (
         <SliderControl
@@ -125,25 +134,55 @@ function CountryControl({
   const [query, setQuery] = useState(() =>
     initial ? countryOf(initial).name : "",
   );
+  const [open, setOpen] = useState(true);
+  const [active, setActive] = useState(-1);
   const matches = useMemo(() => searchCountries(query), [query]);
-  const listId = "country-suggestions";
+  const id = useId();
+  const listId = `${id}-suggestions`;
+  const expanded = open && matches.length > 0;
 
   return (
     <div className="space-y-2">
-      <label htmlFor="country-input" className="sr-only">
+      <label htmlFor={id} className="sr-only">
         Country
       </label>
       <input
-        id="country-input"
+        id={id}
         type="text"
         autoComplete="country-name"
         autoCapitalize="words"
         spellCheck={false}
         value={query}
         placeholder={input.placeholder}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActive(-1);
+          setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
+            setOpen(false);
+            setActive(-1);
+          }
+          if (!matches.length) return;
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setOpen(true);
+            setActive((index) => event.key === "ArrowDown"
+              ? (index + 1) % matches.length
+              : (index > 0 ? index - 1 : matches.length - 1));
+          }
+          if (event.key === "Enter" && expanded) {
+            const country = matches[active] ?? (matches.length === 1 ? matches[0] : undefined);
+            if (country) {
+              event.preventDefault();
+              onSubmit(country.code);
+            }
+          }
+        }}
         role="combobox"
-        aria-expanded={matches.length > 0}
+        aria-expanded={expanded}
+        aria-activedescendant={expanded && active >= 0 ? `${listId}-${active}` : undefined}
         aria-controls={listId}
         aria-autocomplete="list"
         className="min-h-12 w-full rounded-2xl border border-border bg-surface px-4 text-base text-ink outline-none transition focus:border-brand"
@@ -155,13 +194,19 @@ function CountryControl({
         </p>
       ) : null}
 
-      <ul id={listId} role="listbox" className="space-y-1.5">
-        {matches.map((country) => (
-          <li key={country.code} role="option" aria-selected={false}>
+      <ul id={listId} role="listbox" hidden={!expanded} className="space-y-1.5">
+        {matches.map((country, index) => (
+          <li key={country.code} role="presentation">
             <button
+              id={`${listId}-${index}`}
               type="button"
+              role="option"
+              tabIndex={-1}
+              aria-selected={active === index}
               onClick={() => onSubmit(country.code)}
-              className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-border bg-surface-2 px-4 text-left text-sm font-medium transition hover:border-border-strong"
+              className={`flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border px-4 py-2 text-left text-sm font-medium transition hover:border-border-strong ${
+                active === index ? "border-brand bg-brand-soft" : "border-border bg-surface-2"
+              }`}
             >
               <span>{country.name}</span>
               {/* Said up front, so nobody picks a country expecting dishes we
@@ -199,15 +244,57 @@ function TextControl({
       }}
     >
       <input
-        autoFocus
         value={value}
         maxLength={input.maxLength}
         placeholder={input.placeholder}
         onChange={(event) => setValue(event.target.value)}
-        className="min-h-11 flex-1 rounded-xl border border-border bg-surface px-3 text-base outline-none placeholder:text-ink-faint focus:border-brand"
+        className="min-h-12 min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 text-base outline-none placeholder:text-ink-faint focus:border-brand"
         aria-label={input.placeholder}
       />
       <Button type="submit">Next</Button>
+    </form>
+  );
+}
+
+function MeasurementControl({
+  input,
+  initial,
+  submitLabel,
+  onSubmit,
+}: {
+  input: Extract<StepInput, { kind: "measurement" }>;
+  initial?: number;
+  submitLabel: string;
+  onSubmit: (value: number) => void;
+}) {
+  const [value, setValue] = useState(initial === undefined ? "" : String(initial));
+  const numeric = Number(value);
+  const valid = value !== "" && Number.isFinite(numeric) && numeric >= input.min && numeric <= input.max &&
+    (!input.whole || Number.isInteger(numeric));
+
+  return (
+    <form className="space-y-2" onSubmit={(event) => {
+      event.preventDefault();
+      if (valid) onSubmit(numeric);
+    }}>
+      <div className="flex items-end gap-2">
+        <label className="min-w-0 flex-1 text-sm font-medium">
+          {input.label}
+          <input
+            className="mt-1 block min-h-12 w-full rounded-xl border border-border bg-surface px-3 text-base focus:border-brand"
+            type="number"
+            inputMode={input.whole ? "numeric" : "decimal"}
+            min={input.min}
+            max={input.max}
+            step={input.whole ? 1 : "any"}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            required
+          />
+        </label>
+        <Button type="submit" disabled={!valid} className="disabled:opacity-50">{submitLabel}</Button>
+      </div>
+      {valid && input.secondary ? <p className="text-sm text-ink-soft">{input.secondary(numeric)}</p> : null}
     </form>
   );
 }

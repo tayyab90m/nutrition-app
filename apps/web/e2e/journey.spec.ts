@@ -1,0 +1,197 @@
+import { expect, test, type Page } from "@playwright/test";
+
+function navigation(page: Page) {
+  return page.getByRole("navigation", { name: "Main navigation" }).filter({ visible: true });
+}
+
+async function fitsViewport(page: Page) {
+  await expect.poll(() => page.evaluate(() => {
+    const { clientWidth, scrollWidth } = document.documentElement;
+    if (scrollWidth - clientWidth <= 1) return [];
+    return [...document.querySelectorAll("body *")]
+      .filter((element) => element.getBoundingClientRect().right > clientWidth + 1)
+      .slice(0, 8)
+      .map((element) => `${element.tagName}: ${element.getAttribute("class") ?? element.textContent?.trim().slice(0, 60)}`);
+  })).toEqual([]);
+  await expect(page.locator("a button")).toHaveCount(0);
+}
+
+test("starts from scan measurements and completes the daily nutrition flow", async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const country = testInfo.project.name === "mobile" ? "United Kingdom" : "Pakistan";
+  const currency = country === "Pakistan" ? /Rs/ : /£/;
+  const name = testInfo.project.name === "mobile" ? "LongSyntheticNameForNarrowScreenTesting" : "QA Guest";
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toBeVisible();
+  await fitsViewport(page);
+  await page.getByRole("link", { name: "Scan your body" }).click();
+  await page.getByRole("button", { name: "Enter my measurements manually" }).click();
+  await expect(page.getByLabel("Height (cm)")).toHaveValue("");
+  await page.getByLabel("Height (cm)").fill("173.5");
+  await page.getByLabel("Weight (kg)").fill("78.2");
+  await page.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(page.getByText("Measurements saved on this device")).toBeVisible();
+  await fitsViewport(page);
+  await page.getByRole("link", { name: "Continue setup in Coach" }).click();
+
+  await page.getByRole("textbox", { name: "Your name" }).fill(name);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  const countries = page.getByRole("combobox", { name: "Country" });
+  await countries.fill(country);
+  await countries.press("ArrowDown");
+  await expect(page.getByRole("option", { name: country })).toHaveAttribute("aria-selected", "true");
+  await countries.press("Enter");
+  await page.getByRole("button", { name: /Just eat healthier/ }).click();
+  await page.getByRole("button", { name: "Male", exact: true }).click();
+  await expect(page.getByLabel("Age (years)")).toHaveValue("");
+  await page.getByLabel("Age (years)").fill("30");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Moderate", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Moderate", exact: true }).click();
+  await page.getByRole("button", { name: "No restrictions", exact: true }).click();
+  await page.getByRole("button", { name: "None of these", exact: true }).click();
+  await expect(page.getByRole("heading", { name: new RegExp(name) })).toBeVisible();
+  await fitsViewport(page);
+
+  await page.getByRole("link", { name: "See breakfast" }).click();
+  await expect(page).toHaveURL(/\/meals#breakfast$/);
+  await expect(navigation(page).getByRole("link", { name: "Meals" })).toHaveAttribute("aria-current", "page");
+  const tiers = page.getByRole("group", { name: "Price tier" });
+  for (const name of ["Economic", "Medium", "Premium"]) {
+    const choice = tiers.getByRole("button", { name: new RegExp(name) });
+    await expect(choice).toContainText(currency);
+    await choice.click();
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await expect(tiers.locator("button[aria-pressed=true]")).toHaveCount(1);
+    await expect.poll(() => tiers.evaluate((element) => {
+      const selected = element.querySelector('button[aria-pressed="true"]')!.getBoundingClientRect();
+      const indicator = element.querySelector('[aria-hidden="true"] span')!.getBoundingClientRect();
+      return Math.max(Math.abs(selected.left - indicator.left), Math.abs(selected.right - indicator.right));
+    })).toBeLessThanOrEqual(1);
+  }
+  const breakfast = page.locator("#breakfast");
+  const recipe = breakfast.getByRole("heading", { level: 2 });
+  const before = await recipe.textContent();
+  await breakfast.getByRole("button", { name: "How to make it" }).click();
+  await expect(breakfast.getByRole("button", { name: "Hide recipe" })).toHaveAttribute("aria-expanded", "true");
+  await breakfast.getByRole("button", { name: "Swap", exact: true }).click();
+  await expect(recipe).not.toHaveText(before ?? "");
+  await breakfast.getByRole("button", { name: "Log breakfast" }).click();
+  await expect(breakfast.getByRole("button", { name: "Breakfast logged" })).toBeDisabled();
+  await page.reload();
+  await expect(tiers.getByRole("button", { name: /Premium/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(breakfast.getByRole("button", { name: "Breakfast logged" })).toBeDisabled();
+  await fitsViewport(page);
+
+  await page.getByRole("link", { name: "Set a daily food budget" }).click();
+  await expect(page).toHaveURL(/\/me#food-budget$/);
+  const budget = page.locator("#food-budget");
+  await budget.getByRole("button", { name: "Change daily food budget" }).click();
+  await budget.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(budget).toContainText(currency);
+  await fitsViewport(page);
+
+  await navigation(page).getByRole("link", { name: "Coach" }).click();
+  await expect(page.getByRole("heading", { name: "Logged today" })).toBeVisible();
+  await expect(page.getByText("Planned meal", { exact: false })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search foods" }).fill("Banana");
+  await page.getByRole("button", { name: /^Banana\b/ }).click();
+  await page.getByLabel("Amount").fill("");
+  await expect(page.getByRole("button", { name: "Add to today" })).toBeDisabled();
+  await page.getByLabel("Amount").fill("135.5");
+  await page.getByRole("button", { name: "Add to today" }).click();
+  await expect(page.getByText("135.5 g", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Remove Banana" }).click();
+  await expect(page.getByText("135.5 g", { exact: false })).toHaveCount(0);
+  await page.getByRole("button", { name: "Why these numbers?" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await fitsViewport(page);
+
+  await navigation(page).getByRole("link", { name: "Progress" }).click();
+  const weight = page.getByRole("spinbutton", { name: "Today's weight (kg)" });
+  await expect(weight).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Save today's weight" })).toBeDisabled();
+  await page.clock.setSystemTime(new Date("2026-11-12T12:00:00Z"));
+  await weight.fill("78.4");
+  await page.getByRole("button", { name: "Save today's weight" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved today's weight.");
+  await page.clock.setSystemTime(new Date("2026-11-19T12:00:00Z"));
+  await page.reload();
+  await weight.fill("78");
+  await page.getByRole("button", { name: "Save today's weight" }).click();
+  await expect(page.getByText("-0.40 kg this week")).toBeVisible();
+  await weight.fill("77.9");
+  await page.getByRole("button", { name: "Update today's weight" }).click();
+  await expect(page.locator("time")).toHaveCount(2);
+  await expect(page.getByText("-0.50 kg this week")).toBeVisible();
+  await fitsViewport(page);
+
+  await navigation(page).getByRole("link", { name: "Guides" }).click();
+  await page.getByRole("link", { name: /How to gain weight gradually/ }).click();
+  await expect(navigation(page).getByRole("link", { name: "Guides" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: /All guides/ }).click();
+  await expect(page.getByRole("heading", { name: "Nutrition guides" })).toBeVisible();
+  await fitsViewport(page);
+  if (testInfo.project.name === "desktop") {
+    for (const width of [768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const name of ["Coach", "Meals", "Progress", "Me", "Guides"]) {
+        await navigation(page).getByRole("link", { name, exact: true }).click();
+        await expect(navigation(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
+        await fitsViewport(page);
+      }
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test("opens and releases a camera and supports continuing without it", async ({ page, context }) => {
+  await context.grantPermissions(["camera"]);
+  await page.goto("/scan");
+  await page.getByRole("button", { name: "Take photo" }).click();
+  const video = page.getByLabel("Live camera preview");
+  await expect(video).toBeVisible();
+  await expect.poll(() => video.evaluate((element) => (element as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);
+  const track = await video.evaluateHandle((element) => ((element as HTMLVideoElement).srcObject as MediaStream).getVideoTracks()[0]);
+  await page.getByRole("button", { name: "Close camera" }).click();
+  await expect(video).toHaveCount(0);
+  expect(await track.evaluate((value) => value?.readyState)).toBe("ended");
+  await track.dispose();
+  await page.getByRole("button", { name: "Enter my measurements manually" }).click();
+  await expect(page.getByLabel("Height (cm)")).toBeVisible();
+  await fitsViewport(page);
+});
+
+test("serves a previously visited guide offline", async ({ page, context }) => {
+  await page.goto("/learn");
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  const guide = page.getByRole("link", { name: /Eat well and maintain your weight/ });
+  await guide.click();
+  await expect(page.getByRole("heading", { name: "Eat well and maintain your weight" })).toBeVisible();
+  // Load the document itself once, so the service worker has an offline copy.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Eat well and maintain your weight" })).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Eat well and maintain your weight" })).toBeVisible();
+});
+
+test("opens the coach and meal planner offline after one online visit", async ({ page, context }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toBeVisible();
+  const response = await page.request.get("/manifest.webmanifest");
+  expect(response.ok()).toBe(true);
+  expect(await response.json()).toMatchObject({ start_url: "/", scope: "/", display: "standalone" });
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toBeVisible();
+  await navigation(page).getByRole("link", { name: "Meals" }).click();
+  await expect(page.getByText("No meals yet")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("No meals yet")).toBeVisible();
+});

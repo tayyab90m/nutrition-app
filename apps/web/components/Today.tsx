@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo } from "react";
 import { useDerived } from "@/lib/derive";
-import { todayIso, useDraft, useStore } from "@/lib/store";
+import { isPlannedMealLogged, todayIso, useDraft, useStore } from "@/lib/store";
 import { moneyOf, TIER_LABEL } from "@/lib/tiers";
 import { LogFood } from "./LogFood";
 import { CalorieRing, MacroBar } from "./Rings";
 import { NumbersCard } from "./NumbersCard";
 import { SafetyCard, SafetyNotes } from "./SafetyCard";
-import { Button, Card, SectionTitle } from "./ui";
+import { ButtonLink, Card, SectionTitle } from "./ui";
 
 const DAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -24,21 +23,21 @@ function proteinWeek(
   logs: { date: string; proteinG: number }[],
   target: number,
 ) {
-  const days: { iso: string; label: string; proteinG: number }[] = [];
+  const days: { iso: string; label: string; proteinG: number; logged: boolean }[] = [];
   for (let back = 6; back >= 0; back -= 1) {
     const date = new Date();
     date.setDate(date.getDate() - back);
     const iso = todayIso(date);
+    const dayLogs = logs.filter((log) => log.date === iso);
     days.push({
       iso,
       label: DAY_INITIALS[date.getDay()] ?? "",
-      proteinG: logs
-        .filter((log) => log.date === iso)
-        .reduce((total, log) => total + log.proteinG, 0),
+      proteinG: dayLogs.reduce((total, log) => total + log.proteinG, 0),
+      logged: dayLogs.length > 0,
     });
   }
 
-  const logged = days.filter((day) => day.proteinG > 0);
+  const logged = days.filter((day) => day.logged);
   const onTarget = logged.filter((day) => day.proteinG >= target * 0.9).length;
   const average = logged.length
     ? Math.round(
@@ -62,7 +61,7 @@ function StatBar({
   eaten: number;
   target: number;
 }) {
-  const pct = target > 0 ? Math.min(100, Math.round((eaten / target) * 100)) : 0;
+  const pct = target > 0 ? Math.round((eaten / target) * 100) : 0;
   return (
     <div className="min-w-0 flex-1 basis-40">
       <p className="text-xs font-medium text-ink-faint">{label}</p>
@@ -73,7 +72,7 @@ function StatBar({
       >
         <div
           className="absolute inset-y-0 left-0 rounded-full bg-feature-accent transition-[width] duration-500"
-          style={{ width: `${pct}%` }}
+          style={{ width: `${Math.min(100, pct)}%` }}
         />
         {/* The figure sits over the fill, which is a sibling behind it — so
             on a short bar it would be dark ink on the dark track. Below a
@@ -94,7 +93,7 @@ function BigStat({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-xs font-medium text-ink-faint">{label}</dt>
-      <dd className="tnum font-display mt-0.5 text-4xl font-light leading-none">
+      <dd className="tnum font-display mt-0.5 text-2xl font-light leading-none sm:text-4xl">
         {value}
       </dd>
     </div>
@@ -138,7 +137,7 @@ export function Today() {
   if (derived.safety?.blockPrescription) {
     return (
       <div className="space-y-5">
-        <h1 className="font-display text-3xl font-semibold">{greeting}</h1>
+        <h1 className="font-display text-3xl font-semibold [overflow-wrap:anywhere]">{greeting}</h1>
         <SafetyCard safety={derived.safety} />
       </div>
     );
@@ -153,18 +152,14 @@ export function Today() {
           A few more answers and I can work out your numbers.
         </p>
         <div className="mt-5">
-          <Link href="/me">
-            <Button>Continue</Button>
-          </Link>
+          <ButtonLink href="/me">Review my profile</ButtonLink>
         </div>
       </Card>
     );
   }
 
-  const isLogged = (mealName: string) =>
-    logs.some((log) => log.label === mealName);
-  const nextMeal = day?.meals.find((meal) => !isLogged(meal.recipe.name));
-  const doneCount = day?.meals.filter((meal) => isLogged(meal.recipe.name)).length ?? 0;
+  const nextMeal = day?.meals.find((meal) => !isPlannedMealLogged(logs, meal));
+  const doneCount = day?.meals.filter((meal) => isPlannedMealLogged(logs, meal)).length ?? 0;
 
   const kcalLeft = Math.max(0, targets.kcal - eaten.kcal);
   const proteinLeft = Math.max(0, Math.round(targets.proteinG - eaten.proteinG));
@@ -172,7 +167,7 @@ export function Today() {
 
   return (
     <div className="space-y-7">
-      <h1 className="font-display text-[2.5rem] font-normal leading-[1.1] tracking-tight sm:text-5xl">
+      <h1 className="font-display text-[2.5rem] font-normal leading-[1.1] tracking-tight [overflow-wrap:anywhere] sm:text-5xl">
         {greeting}
       </h1>
 
@@ -187,7 +182,7 @@ export function Today() {
           <StatBar label="Protein" eaten={eaten.proteinG} target={targets.proteinG} />
           <StatBar label="Carbs" eaten={eaten.carbsG} target={targets.carbsG} />
         </div>
-        <dl className="flex flex-wrap gap-8">
+        <dl className="grid grid-cols-3 gap-x-4 gap-y-2 sm:gap-x-8">
           <BigStat label="Calories left" value={String(kcalLeft)} />
           <BigStat label="Protein left" value={`${proteinLeft} g`} />
           <BigStat
@@ -298,7 +293,7 @@ export function Today() {
           {day ? (
             <ul className="space-y-0">
               {day.meals.map((meal) => {
-                const done = isLogged(meal.recipe.name);
+                const done = isPlannedMealLogged(logs, meal);
                 return (
                   <li
                     key={meal.slot}
@@ -337,11 +332,11 @@ export function Today() {
                       </span>
                       <span className="tnum block text-xs text-feature-soft">
                         <span className="capitalize">{meal.slot}</span> ·{" "}
-                        {meal.servings} servings · {moneyOf(meal.cost, draft.region)}
+                        {moneyOf(meal.cost, draft.region)}
                       </span>
                     </span>
                     <span className="tnum whitespace-nowrap text-xs font-medium text-feature-accent">
-                      {meal.kcal}
+                      {meal.kcal} kcal
                     </span>
                   </li>
                 );
@@ -353,11 +348,9 @@ export function Today() {
             </p>
           )}
 
-          <Link href="/meals" className="mt-auto">
-            <Button full className="bg-feature-accent text-feature-accent-ink">
-              {nextMeal ? `See ${nextMeal.slot}` : "See the plan"}
-            </Button>
-          </Link>
+          <ButtonLink href={nextMeal ? `/meals#${nextMeal.slot}` : "/meals"} full className="mt-auto bg-feature-accent text-feature-accent-ink">
+            {nextMeal ? `See ${nextMeal.slot}` : "See the plan"}
+          </ButtonLink>
         </section>
       </div>
 
@@ -386,9 +379,7 @@ export function Today() {
             today&apos;s target. {nextMeal.recipe.name} is already planned for{" "}
             {nextMeal.kcal} kcal and {nextMeal.proteinG} g.
           </p>
-          <Link href="/meals" className="whitespace-nowrap">
-            <Button>See the plan</Button>
-          </Link>
+          <ButtonLink href="/meals" className="whitespace-nowrap">See the plan</ButtonLink>
         </Card>
       ) : null}
 
@@ -402,9 +393,7 @@ export function Today() {
         <Card className="border-accent-border">
           <p className="text-sm leading-relaxed">{derived.mealProblem}</p>
           <div className="mt-4">
-            <Link href="/me">
-              <Button variant="secondary">Change my food rules</Button>
-            </Link>
+            <ButtonLink href="/me" variant="secondary">Change my food rules</ButtonLink>
           </div>
         </Card>
       ) : null}
@@ -424,7 +413,7 @@ export function Today() {
                         {log.label}
                       </span>
                       <span className="tnum block text-xs text-ink-faint">
-                        {log.grams} g · {log.kcal} kcal · {log.proteinG} g protein
+                        {log.source === "plan" ? "Planned meal" : `${log.grams} g`} · {log.kcal} kcal · {log.proteinG} g protein
                       </span>
                     </span>
                     <button

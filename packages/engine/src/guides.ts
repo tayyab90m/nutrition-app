@@ -23,14 +23,14 @@ export interface Guide {
 export const GUIDES: Record<Goal, Guide> = {
   gain: {
     goal: "gain",
-    title: "Gaining weight, the useful kind",
+    title: "How to gain weight gradually",
     summary:
-      "A small surplus, enough protein, and heavy lifting — so what you add is muscle, not just weight.",
+      "A practical guide to gradual weight gain, with tips on eating enough, strength training and tracking progress.",
     sections: [
       {
         heading: "Calories",
         points: [
-          "Eat 10–15% above maintenance. More is not faster, it is just fatter.",
+          "Eat 10–15% above maintenance. Start with a modest increase and review your progress over time.",
           "Aim for 0.25–0.5 kg per week. Judge it on weekly averages, never on one morning.",
           "No gain in two weeks? Add 150–200 kcal and hold it steady.",
         ],
@@ -40,7 +40,7 @@ export const GUIDES: Record<Goal, Guide> = {
         points: [
           "Protein 1.6–2.0 g per kg, spread over 4–5 eating times.",
           "Lean on calorie-dense whole foods: milk, peanut butter, oats, eggs, rice, olive oil, bananas, dates.",
-          "Drink some of your calories — milk and shakes sit lighter than another plate.",
+          "Try milk or a shake if you find large meals hard to finish.",
           "If you fill up fast, cut back on raw salad volume at the start of a meal.",
         ],
       },
@@ -49,7 +49,7 @@ export const GUIDES: Record<Goal, Guide> = {
         points: [
           "Lift 3–4 times a week, full body or upper/lower.",
           "Progressive overload: add a little weight or a rep most weeks.",
-          "Keep cardio light — a couple of easy sessions, not daily running.",
+          "Fit in a couple of easy cardio sessions if they work for you.",
         ],
       },
       {
@@ -67,23 +67,23 @@ export const GUIDES: Record<Goal, Guide> = {
     ],
     mistakes: [
       "Skipping breakfast and trying to catch up at night",
-      "Living on junk — you gain, but you feel bad doing it",
+      "Relying on a narrow range of foods",
       "So much cardio that the surplus disappears",
-      "Quitting in week three, right before it starts working",
+      "Changing your plan before you can see a trend",
     ],
   },
   lose: {
     goal: "lose",
-    title: "Losing fat without losing your mind",
+    title: "How to lose fat gradually",
     summary:
-      "A moderate deficit, high protein, plenty of volume — and a pace you can hold for months.",
+      "Build a sustainable approach to fat loss with filling meals, regular movement and progress checks.",
     sections: [
       {
         heading: "Calories",
         points: [
           "Eat 15–20% below maintenance. Never below 1,200 kcal (women) or 1,500 kcal (men).",
           "Expect 0.5–1% of your body weight per week.",
-          "Faster is not better: crash diets cost you muscle and come back.",
+          "Aim for a pace you can sustain.",
         ],
       },
       {
@@ -91,14 +91,14 @@ export const GUIDES: Record<Goal, Guide> = {
         points: [
           "Protein 1.8–2.2 g per kg. It keeps your muscle and keeps you full.",
           "Fibre 25–35 g a day from vegetables, fruit, pulses and whole grains.",
-          "Volume eating: big salads, soups, broth, popcorn, berries — lots of food, few calories.",
+          "Try filling options like salads, soups, popcorn and berries.",
           "Keep the foods you love in smaller amounts. Nothing is banned.",
         ],
       },
       {
         heading: "Movement",
         points: [
-          "8,000–10,000 steps a day does more than an hour on a treadmill once a week.",
+          "Build regular walking into your day. If it fits your routine, work toward 8,000–10,000 steps a day.",
           "Two or three strength sessions a week so you keep what you have.",
         ],
       },
@@ -107,7 +107,7 @@ export const GUIDES: Record<Goal, Guide> = {
         points: [
           "Plateaus are normal every 4–6 weeks.",
           "Take a one-week diet break at maintenance, then resume.",
-          "Check sleep and stress first — both quietly raise hunger.",
+          "Review your sleep and stress. Both can affect your appetite.",
         ],
       },
     ],
@@ -120,22 +120,22 @@ export const GUIDES: Record<Goal, Guide> = {
     mistakes: [
       "All-or-nothing: one off-plan meal, then the week is written off",
       "Cutting whole food groups you actually enjoy",
-      "Tight all week, undone over the weekend",
-      "Weighing yourself daily and panicking at water weight",
+      "Following a routine that only works on weekdays",
+      "Reading too much into normal day-to-day weight changes",
     ],
   },
   shape: {
     goal: "shape",
-    title: "Changing your shape",
+    title: "Build strength and change body composition",
     summary:
-      "Eat near maintenance, push protein high, train with a real programme. The scale barely moves; you look different.",
+      "Eat near maintenance, follow a strength programme and track changes in strength or measurements over time.",
     sections: [
       {
         heading: "Calories",
         points: [
           "Maintenance, or 5–10% below it if your body fat is on the higher side.",
-          "Protein 2.0–2.4 g per kg — the highest of any goal.",
-          "Be patient: recomposition is slow, and it is permanent when it comes.",
+          "Aim for 2.0–2.4 g of protein per kg of body weight.",
+          "Body composition changes take time. Review your progress over several weeks.",
         ],
       },
       {
@@ -169,15 +169,15 @@ export const GUIDES: Record<Goal, Guide> = {
   },
   maintain: {
     goal: "maintain",
-    title: "Eating well, staying where you are",
+    title: "Eat well and maintain your weight",
     summary:
-      "Hold your weight, eat better food, and keep your energy steady through the day.",
+      "Build regular meal habits and find food choices that help you maintain your weight.",
     sections: [
       {
         heading: "Calories",
         points: [
           "Eat at maintenance and let your weight sit in a 1–2 kg band.",
-          "Protein 1.4–1.6 g per kg keeps muscle without any effort.",
+          "Aim for 1.4–1.6 g of protein per kg of body weight.",
         ],
       },
       {
@@ -186,7 +186,7 @@ export const GUIDES: Record<Goal, Guide> = {
           "Half your plate vegetables and fruit, most days.",
           "Whole grains over refined where you can taste the difference anyway.",
           "Fibre 14 g per 1,000 kcal; water about 35 ml per kg.",
-          "Sodium under 2,300 mg — mostly a packaged-food question.",
+          "Check packaged-food labels to help keep sodium under 2,300 mg a day.",
         ],
       },
       {

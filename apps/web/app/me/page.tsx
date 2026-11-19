@@ -1,12 +1,12 @@
 "use client";
 
 import { MEDICAL_DISCLAIMER } from "@nutrifree/engine";
-import Link from "next/link";
-import { useState } from "react";
+import { AppLink } from "@/components/AppLink";
+import { useEffect, useState } from "react";
 import { StepControl } from "@/components/StepControl";
-import { Button, Card, SectionTitle } from "@/components/ui";
+import { Button, ButtonLink, Card, SectionTitle } from "@/components/ui";
 import { useDerived } from "@/lib/derive";
-import { askedSteps, buildDraft, type AnswerValue } from "@/lib/onboarding";
+import { askedSteps, BUDGET_SETTING, buildDraft, nextStep, type AnswerValue } from "@/lib/onboarding";
 import { useHydrated, useStore } from "@/lib/store";
 
 export default function MePage() {
@@ -19,12 +19,27 @@ export default function MePage() {
   const derived = useDerived();
 
   const [editing, setEditing] = useState<string | null>(null);
+  const onboardingComplete = !nextStep(answers, region);
+
+  useEffect(() => {
+    if (hydrated && onboardingComplete && window.location.hash === "#food-budget") {
+      document.getElementById("food-budget")?.scrollIntoView({ block: "start" });
+    }
+  }, [hydrated, onboardingComplete]);
 
   if (!hydrated) {
     return <div className="h-64 animate-pulse rounded-2xl bg-surface-2" />;
   }
 
   const asked = askedSteps(answers, region);
+  const profileDraft = buildDraft(answers, region);
+  if (onboardingComplete) {
+    asked.push({
+      step: BUDGET_SETTING,
+      value: answers[BUDGET_SETTING.id] ?? null,
+      draft: profileDraft,
+    });
+  }
 
   const save = (stepId: string, value: AnswerValue) => {
     answer(stepId, value);
@@ -34,19 +49,22 @@ export default function MePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">You</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Your profile</h1>
         <p className="text-sm text-ink-soft">
-          Change an answer and every number updates.
+          Update your measurements, food preferences or budget.
         </p>
       </header>
 
       <Card>
         <SectionTitle>Your answers</SectionTitle>
+        {!onboardingComplete ? (
+          <ButtonLink href="/" variant="secondary" className="mb-3">Continue setup in Coach</ButtonLink>
+        ) : null}
         <ul className="divide-y divide-border">
           {asked.map(({ step, value, draft }) => {
             const isEditing = editing === step.id;
             return (
-              <li key={step.id} className="py-3">
+              <li key={step.id} id={step.id === BUDGET_SETTING.id ? "food-budget" : undefined} className="scroll-mt-5 py-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
@@ -59,7 +77,8 @@ export default function MePage() {
                   <button
                     type="button"
                     onClick={() => setEditing(isEditing ? null : step.id)}
-                    className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-brand"
+                    className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-brand"
+                    aria-label={`${isEditing ? "Cancel editing" : "Change"} ${step.label.toLowerCase()}`}
                   >
                     {isEditing ? "Cancel" : "Change"}
                   </button>
@@ -67,10 +86,10 @@ export default function MePage() {
                 {isEditing ? (
                   <div className="mt-3">
                     <p className="mb-2 text-sm text-ink-soft">
-                      {step.prompt(buildDraft(answers, region))}
+                      {step.prompt(profileDraft)}
                     </p>
                     <StepControl
-                      input={step.input(buildDraft(answers, region))}
+                      input={step.input(profileDraft)}
                       initial={value ?? undefined}
                       submitLabel="Save"
                       onSubmit={(next) => save(step.id, next)}
@@ -121,9 +140,9 @@ export default function MePage() {
           {MEDICAL_DISCLAIMER}
         </p>
         <div className="mt-3">
-          <Link href="/scan">
-            <Button variant="ghost">Body scan — what&apos;s coming</Button>
-          </Link>
+          <AppLink href="/scan" className="inline-flex min-h-12 items-center rounded-2xl px-5 text-sm font-semibold text-ink-soft hover:text-ink">
+            Open body scan
+          </AppLink>
         </div>
       </Card>
     </div>

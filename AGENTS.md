@@ -23,7 +23,7 @@ Read this file before non-trivial changes. Update it when changing the architect
 
 ## Planned work
 
-Phase 1 uses scripted onboarding and zero LLM calls. Pending work includes connecting the browser to the API, food data imports, barcode and photo logging, body scanning and localization. Keep scan photos on the device by default. Show estimates as ranges and ask the user to confirm. Any future upload requires explicit consent and a deletion path.
+Phase 1 uses scripted onboarding and zero LLM calls. Pending work includes connecting the browser to the API, food data imports, barcode and photo logging, and localization. Body scanning uses browser-local pose detection. Keep scan photos and landmarks in browser memory. Any future measurement estimates must be shown as ranges and confirmed by the user.
 
 Future chat can use `WS /v1/chat` and a shared `LLMProvider` interface. The model can call tools such as `get_targets`, `swap_meal`, `log_food` and `explain`. All calorie and macro computation stays in the engine.
 

@@ -1,13 +1,14 @@
 "use client";
 
-import { formatIngredientAmount, type MealSlot, type PlannedMeal } from "@nutrifree/engine";
-import Link from "next/link";
-import { useState } from "react";
+import { ACTIVITY_LABELS, type MealSlot, type PlannedMeal } from "@nutrifree/engine";
+import { AppLink } from "@/components/AppLink";
+import { useEffect, useState } from "react";
 import { useDerived } from "@/lib/derive";
-import { useDraft, useHydrated, useStore } from "@/lib/store";
+import { formatMealIngredient, platedPortions } from "@/lib/plated-portions";
+import { isPlannedMealLogged, todayIso, useDraft, useHydrated, useLogsForDate, useStore } from "@/lib/store";
 import { moneyOf, TIER_LABEL, TIERS } from "@/lib/tiers";
 import { SafetyCard } from "./SafetyCard";
-import { Button, Card, EmptyState, Eyebrow, SwapIcon } from "./ui";
+import { Button, ButtonLink, Card, EmptyState, Eyebrow, SwapIcon } from "./ui";
 
 const SLOT_LABEL: Record<MealSlot, string> = {
   breakfast: "Breakfast",
@@ -17,6 +18,8 @@ const SLOT_LABEL: Record<MealSlot, string> = {
 };
 
 export function Meals() {
+  const logs = useLogsForDate(todayIso());
+  const logPlannedMeal = useStore((state) => state.logPlannedMeal);
   const hydrated = useHydrated();
   const draft = useDraft();
   const derived = useDerived();
@@ -25,6 +28,12 @@ export function Meals() {
   const clearExclusions = useStore((s) => s.clearExclusions);
   const reshuffleDay = useStore((s) => s.reshuffleDay);
   const setTier = useStore((s) => s.setTier);
+  const hasPlan = hydrated && !!derived.day;
+  useEffect(() => {
+    if (!hasPlan) return;
+    const slot = window.location.hash.slice(1);
+    if (Object.hasOwn(SLOT_LABEL, slot)) document.getElementById(slot)?.scrollIntoView({ block: "start" });
+  }, [hasPlan]);
 
   if (!hydrated) {
     return <div className="h-96 animate-pulse rounded-[1.375rem] bg-surface" />;
@@ -39,11 +48,7 @@ export function Meals() {
       <EmptyState
         title="No meals yet"
         body="Answer a few questions and I'll pick three meals a day around your numbers."
-        action={
-          <Link href="/">
-            <Button>Talk to the coach</Button>
-          </Link>
-        }
+        action={<ButtonLink href="/">Talk to the coach</ButtonLink>}
       />
     );
   }
@@ -61,11 +66,7 @@ export function Meals() {
             Put back the {excluded.length} I skipped
           </Button>
         ) : null}
-        <Link href="/me">
-          <Button variant="ghost" full>
-            Change my food rules
-          </Button>
-        </Link>
+        <ButtonLink href="/me" variant="ghost" full>Change my food rules</ButtonLink>
       </div>
     );
   }
@@ -88,8 +89,14 @@ export function Meals() {
       <div
         role="group"
         aria-label="Price tier"
-        className="grid grid-cols-3 gap-2"
+        className="relative isolate grid grid-cols-3 rounded-2xl border border-border bg-surface-2 p-1"
       >
+        <div aria-hidden="true" className="pointer-events-none absolute inset-1">
+          <span
+            className="block h-full w-1/3 rounded-xl bg-brand shadow-sm motion-safe:transition-transform motion-safe:duration-200"
+            style={{ transform: `translateX(${Math.max(0, selectedTier ? TIERS.indexOf(selectedTier) : 0) * 100}%)` }}
+          />
+        </div>
         {TIERS.map((tier) => {
           const plan = derived.days?.[tier];
           const selected = selectedTier === tier;
@@ -100,16 +107,16 @@ export function Meals() {
               aria-pressed={selected}
               disabled={!plan}
               onClick={() => setTier(tier)}
-              className={`min-h-16 rounded-2xl border px-2 py-2.5 text-center transition ${
+              className={`relative min-h-16 rounded-xl px-1 py-2.5 text-center outline-offset-[-3px] focus-visible:outline-2 motion-safe:transition-colors ${
                 selected
-                  ? "border-brand bg-brand-soft"
-                  : "border-border bg-surface hover:border-border-strong"
+                  ? "text-brand-ink"
+                  : "text-ink enabled:hover:bg-surface"
               } disabled:opacity-40`}
             >
               <span className="block text-sm font-semibold">
                 {TIER_LABEL[tier]}
               </span>
-              <span className="tnum mt-0.5 block text-xs text-ink-soft">
+              <span className={`tnum mt-0.5 block text-xs ${selected ? "text-brand-ink" : "text-ink-soft"}`}>
                 {plan ? `${moneyOf(plan.dailyCost, currencyCountry)} / day` : "Unavailable"}
               </span>
             </button>
@@ -121,10 +128,12 @@ export function Meals() {
           buttons line up even when one dish name wraps onto a second line. */}
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {day.meals.map((meal) => (
-          <li key={meal.slot} className="h-full">
+          <li key={meal.slot} id={meal.slot} className="h-full scroll-mt-5">
             <MealCard
               meal={meal}
               country={currencyCountry}
+              logged={isPlannedMealLogged(logs, meal)}
+              onLog={() => logPlannedMeal(meal)}
               onSwap={() => swapSlot(meal.slot, meal.recipe.id)}
             />
           </li>
@@ -145,16 +154,15 @@ export function Meals() {
           {moneyOf(day.budgetAllowance, currencyCountry)}.
         </p>
       ) : null}
-      <Link href="/me" className="inline-block text-sm font-semibold text-brand">
+      <AppLink href="/me#food-budget" className="inline-block text-sm font-semibold text-brand">
         {draft.dailyBudget ? "Change food budget" : "Set a daily food budget"}
-      </Link>
+      </AppLink>
 
       {!day.withinProteinTolerance && derived.targets ? (
         <p className="px-1 text-sm leading-relaxed text-ink-soft">
-          Protein lands{" "}
+          This plan is{" "}
           {Math.abs(day.totals.proteinG - derived.targets.proteinG)} g off your{" "}
-          {derived.targets.proteinG} g target — the closest these dishes get at
-          your calories. Worth a protein-heavy snack if you can.
+          daily protein target of {derived.targets.proteinG} g.
         </p>
       ) : null}
 
@@ -175,10 +183,14 @@ export function Meals() {
 function MealCard({
   meal,
   country,
+  logged,
+  onLog,
   onSwap,
 }: {
   meal: PlannedMeal;
   country: string;
+  logged: boolean;
+  onLog: () => void;
   onSwap: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -186,35 +198,50 @@ function MealCard({
 
   return (
     <Card className="rise flex h-full flex-col gap-4">
-      {/* The swap control lives in the footer rather than beside the title:
-          an icon button there left the dish name about 180px and three lines. */}
-      <div className="flex items-start gap-3.5">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-[0.875rem] bg-surface-2 text-brand">
-          <SlotIcon slot={meal.slot} />
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand">
+            {SLOT_LABEL[meal.slot]}
+          </span>
+          <span className="tnum shrink-0 text-sm font-semibold text-ink">
+            {moneyOf(meal.cost, country)}
+          </span>
         </div>
-
-        <div className="min-w-0 flex-1">
-          <Eyebrow>{SLOT_LABEL[meal.slot]}</Eyebrow>
-          <h2 className="font-display mt-1 text-lg font-medium leading-snug">
-            {meal.recipe.name}
-          </h2>
-          <p className="tnum mt-2 text-sm text-ink-soft">
-            {moneyOf(meal.cost, country)} · {meal.kcal} kcal ·{" "}
-            <span className="font-semibold text-brand">
-              {meal.proteinG} g protein
-            </span>
-            {meal.servings !== 1 ? ` · ${meal.servings} servings` : null}
-          </p>
-        </div>
+        <h2 className="font-display mt-3 text-lg font-medium leading-snug">
+          {meal.recipe.name}
+        </h2>
+        <p className="tnum mt-1.5 text-sm text-ink-soft">
+          {meal.kcal} kcal ·{" "}
+          <span className="font-semibold text-brand">{meal.proteinG} g protein</span>
+        </p>
       </div>
 
-      <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3">
+      <div className="rounded-xl bg-surface-2 px-3.5 py-3">
+        <h3 className="text-sm font-semibold text-ink">How much to eat</h3>
+        <ul className="tnum mt-1.5 space-y-1 text-sm text-ink-soft">
+          {platedPortions(meal).map((portion) => (
+            <li key={portion}>{portion}</li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-ink-faint">Approximate plated amounts</p>
+      </div>
+
+      <div className="mt-auto grid grid-cols-2 items-center gap-2 border-t border-border pt-3">
+        <Button
+          type="button"
+          disabled={logged}
+          onClick={onLog}
+          className="col-span-2 disabled:bg-surface-2 disabled:text-brand"
+          aria-label={logged ? `${SLOT_LABEL[meal.slot]} logged` : `Log ${meal.slot}`}
+        >
+          {logged ? "Meal logged" : "Log meal"}
+        </Button>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls={panelId}
-          className="text-sm font-semibold text-brand"
+          className="min-h-11 justify-self-start text-left text-sm font-semibold text-brand"
         >
           {open ? "Hide recipe" : "How to make it"}
         </button>
@@ -222,7 +249,7 @@ function MealCard({
         <button
           type="button"
           onClick={onSwap}
-          className="flex min-h-11 items-center gap-2 rounded-full border border-border px-3.5 text-sm font-semibold text-ink-soft transition hover:border-border-strong hover:text-ink"
+          className="flex min-h-11 items-center gap-2 justify-self-end rounded-full border border-border px-3.5 text-sm font-semibold text-ink-soft transition hover:border-border-strong hover:text-ink"
         >
           <SwapIcon />
           Swap
@@ -237,7 +264,7 @@ function MealCard({
                 <span>{ingredient.name}</span>
                 <span className="tnum shrink-0 text-right">
                   <span className="font-medium text-ink">
-                    {formatIngredientAmount(ingredient, meal.servings)}
+                    {formatMealIngredient(ingredient, meal.servings)}
                   </span>
                   {/* The weight behind the count, for anyone who wants to
                       check it or weigh it out. Only worth showing when the
@@ -263,53 +290,13 @@ function MealCard({
   );
 }
 
-function SlotIcon({ slot }: { slot: MealSlot }) {
-  const props = {
-    width: 20,
-    height: 20,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.8,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    "aria-hidden": true,
-  };
-
-  if (slot === "breakfast") {
-    return (
-      <svg {...props}>
-        <path d="M12 3v2" />
-        <circle cx="12" cy="13" r="7" />
-        <path d="M9 13h6" />
-      </svg>
-    );
-  }
-  if (slot === "lunch") {
-    return (
-      <svg {...props}>
-        <path d="M4 4v7a3 3 0 0 0 3 3v6" />
-        <path d="M7 4v6" />
-        <path d="M17 4c-1.5 2-2 4-2 6s.5 3 2 3v7" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...props}>
-      <path d="M3 11h18" />
-      <path d="M5 11a7 7 0 0 1 14 0" />
-      <path d="M4 16h16" />
-    </svg>
-  );
-}
-
 function describeRules(draft: ReturnType<typeof useDraft>): string {
   const bits: string[] = [];
   if (draft.weightKg) bits.push(`${draft.weightKg} kg`);
-  if (draft.activity) bits.push(`${draft.activity}ly active`.replace("ly ly", "ly "));
+  if (draft.activity) bits.push(ACTIVITY_LABELS[draft.activity].toLowerCase());
   if (draft.goal) {
     bits.push(
-      { lose: "losing fat", gain: "gaining", shape: "changing shape", maintain: "maintaining" }[
+      { lose: "losing fat", gain: "gaining weight", shape: "building strength", maintain: "maintaining weight" }[
         draft.goal
       ],
     );

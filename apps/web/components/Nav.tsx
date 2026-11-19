@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppLink } from "@/components/AppLink";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
@@ -11,45 +11,47 @@ const ITEMS = [
   { href: "/me", label: "Me", icon: PersonIcon },
 ] as const;
 
-/*
- * Phone and tablet keep the thumb-reachable bar; desktop gets the sidebar.
- * Both carry the same five destinations — dropping Guides from the bar left it
- * unreachable on a phone, which is where most people read.
- */
-const BOTTOM_ITEMS = ITEMS;
-
-function useIsActive() {
+function useActiveIndex() {
   const pathname = usePathname();
-  return (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+  return ITEMS.findIndex(({ href }) =>
+    pathname === href ||
+    (href !== "/" && pathname.startsWith(`${href}/`)) ||
+    (href === "/me" && pathname === "/scan"),
+  );
 }
 
 export function BottomNav() {
-  const isActive = useIsActive();
+  const activeIndex = useActiveIndex();
 
   return (
     <nav
-      aria-label="Main"
+      aria-label="Main navigation"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/95 backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="mx-auto flex w-full max-w-screen-sm">
-        {BOTTOM_ITEMS.map(({ href, label, icon: Icon }) => {
-          const active = isActive(href);
+      <ul className="relative isolate mx-auto grid w-full max-w-screen-sm grid-cols-5 px-1 py-1">
+        <li aria-hidden="true" className="pointer-events-none absolute inset-x-1 inset-y-1">
+          <span
+            className={`block h-full w-1/5 rounded-2xl bg-brand shadow-sm motion-safe:transition-[transform,opacity] motion-safe:duration-200 ${activeIndex < 0 ? "opacity-0" : ""}`}
+            style={{ transform: `translateX(${Math.max(0, activeIndex) * 100}%)` }}
+          />
+        </li>
+        {ITEMS.map(({ href, label, icon: Icon }, index) => {
+          const active = index === activeIndex;
           return (
-            <li key={href} className="flex-1">
-              <Link
+            <li key={href} className="relative min-w-0">
+              <AppLink
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-1.5 text-[0.6875rem] transition-colors ${
+                className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs outline-offset-[-3px] focus-visible:outline-2 motion-safe:transition-colors ${
                   active
-                    ? "font-semibold text-brand"
-                    : "font-medium text-ink-faint hover:text-ink-soft"
+                    ? "font-semibold text-brand-ink"
+                    : "font-medium text-ink-soft hover:bg-surface-2"
                 }`}
               >
                 <Icon active={active} />
                 {label}
-              </Link>
+              </AppLink>
             </li>
           );
         })}
@@ -60,35 +62,42 @@ export function BottomNav() {
 
 /** Desktop navigation: a real sidebar, so the app reads as a website. */
 export function SideNav() {
-  const isActive = useIsActive();
+  const activeIndex = useActiveIndex();
 
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border px-4 py-7 lg:flex">
-      <Link href="/" className="mb-8 flex items-center gap-2.5 px-2">
+      <AppLink href="/" className="mb-8 flex items-center gap-2.5 px-2">
         <Logo />
         <span className="font-display text-lg font-semibold tracking-tight">
           NutriFree
         </span>
-      </Link>
+      </AppLink>
 
-      <nav aria-label="Main">
-        <ul className="space-y-1">
-          {ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = isActive(href);
+      <nav aria-label="Main navigation">
+        <ul className="relative isolate grid auto-rows-[3rem]">
+          <li
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-x-0 top-0 h-12 py-0.5 motion-safe:transition-[transform,opacity] motion-safe:duration-200 ${activeIndex < 0 ? "opacity-0" : ""}`}
+            style={{ transform: `translateY(${Math.max(0, activeIndex) * 100}%)` }}
+          >
+            <span className="block h-full rounded-xl bg-brand shadow-sm" />
+          </li>
+          {ITEMS.map(({ href, label, icon: Icon }, index) => {
+            const active = index === activeIndex;
             return (
-              <li key={href}>
-                <Link
+              <li key={href} className="relative py-0.5">
+                <AppLink
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] transition-colors ${
+                  className={`flex h-full min-h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] outline-offset-[-3px] focus-visible:outline-2 motion-safe:transition-colors ${
                     active
-                      ? "bg-brand-soft font-semibold text-brand"
+                      ? "font-semibold text-brand-ink"
                       : "font-medium text-ink-soft hover:bg-surface hover:text-ink"
                   }`}
                 >
                   <Icon active={active} />
                   {label}
-                </Link>
+                </AppLink>
               </li>
             );
           })}

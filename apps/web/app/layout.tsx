@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Sora } from "next/font/google";
 import { BottomNav, SideNav, TopBar } from "@/components/Nav";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { HOME_DESCRIPTION, HOME_TITLE, previewDeployment, siteUrl } from "@/lib/seo";
 import "./globals.css";
 
 const inter = Inter({
@@ -18,9 +19,10 @@ const sora = Sora({
 });
 
 export const metadata: Metadata = {
-  title: "NutriFree — your free nutrition coach",
-  description:
-    "Your calories and macros worked out properly, and three meals a day chosen for your body and your goal.",
+  metadataBase: siteUrl,
+  title: { default: `${HOME_TITLE} | NutriFree`, template: "%s | NutriFree" },
+  description: HOME_DESCRIPTION,
+  robots: previewDeployment ? { index: false, follow: true } : undefined,
   applicationName: "NutriFree",
   manifest: "/manifest.webmanifest",
   appleWebApp: {

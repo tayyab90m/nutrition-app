@@ -1,6 +1,5 @@
 import { MEDICAL_DISCLAIMER, type SafetyAssessment } from "@nutrifree/engine";
-import Link from "next/link";
-import { Button, Card } from "./ui";
+import { ButtonLink, Card } from "./ui";
 
 /**
  * Shown instead of calorie numbers when a safety rail trips (AGENTS.md).
@@ -10,11 +9,8 @@ export function SafetyCard({ safety }: { safety: SafetyAssessment }) {
   return (
     <Card className="border-accent/40 bg-accent-soft">
       <h2 className="text-lg font-semibold">
-        I&apos;m not going to set numbers for you
+        Get help setting your nutrition targets
       </h2>
-      <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-        Here&apos;s why, honestly:
-      </p>
       <ul className="mt-3 space-y-2">
         {safety.reasons.map((reason) => (
           <li
@@ -26,17 +22,11 @@ export function SafetyCard({ safety }: { safety: SafetyAssessment }) {
         ))}
       </ul>
       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-        You can still read the guides — the training, sleep and food-quality
-        advice is good for everyone. What I won&apos;t do is hand you a calorie target
-        that could do harm.
+        The guides offer general tips on meals, movement and sleep.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Link href="/learn">
-          <Button variant="secondary">Read the guides</Button>
-        </Link>
-        <Link href="/me">
-          <Button variant="ghost">Change my answers</Button>
-        </Link>
+        <ButtonLink href="/learn" variant="secondary">Read the guides</ButtonLink>
+        <ButtonLink href="/me" variant="ghost">Change my answers</ButtonLink>
       </div>
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
         {MEDICAL_DISCLAIMER}

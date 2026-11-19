@@ -227,7 +227,7 @@ function explain(
       ? `${computed.kcal} kcal is the lowest I'll set for you. A bigger cut costs you muscle and energy, not fat.`
       : computed.adjustment === 0
         ? `${computed.kcal} kcal keeps your weight steady while you change your shape through training.`
-        : `${computed.kcal} kcal is ${pct}% ${direction} maintenance — enough to move, small enough to keep up.`,
+        : `${computed.kcal} kcal is ${pct}% ${direction} maintenance. This is a starting target for your goal.`,
     proteinG: `${computed.macros.proteinG} g protein protects muscle while your weight changes. Spread it over 3–5 meals.`,
     fatG: `${computed.macros.fatG} g fat covers hormones and vitamin absorption.`,
     carbsG: `${computed.macros.carbsG} g carbs is what's left of your calories. This is your training fuel.`,

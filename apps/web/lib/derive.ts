@@ -106,7 +106,7 @@ export function derive(
     } catch (error) {
       lastProblem =
         error instanceof NoFeasiblePlanError
-          ? `I've run out of ${countryOf(draft.region).name} dishes that fit your rules — there's nothing left for ${error.slot}${error.tier ? ` on the ${error.tier} plan` : ""}. Put a skipped meal back, or loosen one restriction.`
+          ? `I couldn’t find a ${error.slot} dish from ${countryOf(draft.region).name} that fits your food rules${error.tier ? ` on the ${error.tier} plan` : ""}. Restore a skipped dish or review your food preferences.`
           : "Something went wrong picking your meals.";
     }
   }

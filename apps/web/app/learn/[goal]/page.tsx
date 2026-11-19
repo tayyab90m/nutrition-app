@@ -1,7 +1,8 @@
 import { GUIDES, MEDICAL_DISCLAIMER, type Goal } from "@nutrifree/engine";
-import Link from "next/link";
+import { AppLink } from "@/components/AppLink";
 import { notFound } from "next/navigation";
 import { Card, SectionTitle } from "@/components/ui";
+import { publicPageMetadata } from "@/lib/seo";
 
 const GOALS: Goal[] = ["lose", "gain", "shape", "maintain"];
 
@@ -15,9 +16,9 @@ export async function generateMetadata({
   params: Promise<{ goal: string }>;
 }) {
   const { goal } = await params;
+  if (!GOALS.includes(goal as Goal)) notFound();
   const guide = GUIDES[goal as Goal];
-  if (!guide) return { title: "Guide — NutriFree" };
-  return { title: `${guide.title} — NutriFree`, description: guide.summary };
+  return publicPageMetadata(`/learn/${goal}`, guide.title, guide.summary);
 }
 
 export default async function GuidePage({
@@ -26,18 +27,18 @@ export default async function GuidePage({
   params: Promise<{ goal: string }>;
 }) {
   const { goal } = await params;
+  if (!GOALS.includes(goal as Goal)) notFound();
   const guide = GUIDES[goal as Goal];
-  if (!guide) notFound();
 
   return (
     <article className="mx-auto max-w-3xl space-y-4">
       <header>
-        <Link
+        <AppLink
           href="/learn"
           className="text-sm font-semibold text-ink-soft underline-offset-2 hover:underline"
         >
           ← All guides
-        </Link>
+        </AppLink>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">
           {guide.title}
         </h1>
@@ -72,9 +73,7 @@ export default async function GuidePage({
       </Card>
 
       <Card>
-        <SectionTitle hint="Not a lecture — these are just the common ones.">
-          Mistakes to avoid
-        </SectionTitle>
+        <SectionTitle>Common pitfalls</SectionTitle>
         <ul className="space-y-2">
           {guide.mistakes.map((mistake) => (
             <li key={mistake} className="flex gap-2 text-sm leading-relaxed">

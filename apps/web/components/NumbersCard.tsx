@@ -147,9 +147,7 @@ export function NumbersCard({ derived }: { derived: Derived }) {
         </Button>
 
         <p className="text-xs leading-relaxed text-ink-faint">
-          An estimate from your height, weight, age and activity — not a
-          measurement. What actually happens over the next few weeks beats any
-          formula, and I&apos;ll adjust to it.
+          These estimates use your height, weight, age and activity. Check your progress over several weeks to see how the plan fits.
         </p>
       </div>
 

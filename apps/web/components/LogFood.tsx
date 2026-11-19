@@ -40,8 +40,8 @@ export function LogFood() {
 
   return (
     <Card>
-      <SectionTitle hint="Type what you ate. Barcode and photo logging arrive in the next phase.">
-        Log something
+      <SectionTitle hint="Search for a food, then choose how much you ate.">
+        Log food
       </SectionTitle>
       <input
         type="search"
@@ -77,10 +77,8 @@ export function LogFood() {
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-sm text-ink-soft">
-            Nothing matching “{query.trim()}” in the seed table yet. The full USDA
-            and Open Food Facts import lands in phase 0 step 4 — until then, log
-            the closest staple.
+          <p className="mt-3 text-sm text-ink-soft [overflow-wrap:anywhere]">
+            No foods match “{query.trim()}”. Try a simpler name, such as rice or chicken.
           </p>
         )
       ) : null}
@@ -98,8 +96,10 @@ function PortionPicker({
   onCancel: () => void;
 }) {
   const firstPortion = food.portions[0];
-  const [grams, setGrams] = useState(firstPortion?.grams ?? 100);
-  const nutrition = nutritionFor(food, grams);
+  const [amount, setAmount] = useState(String(firstPortion?.grams ?? 100));
+  const grams = Number(amount);
+  const valid = amount !== "" && Number.isFinite(grams) && grams >= 1 && grams <= 3000;
+  const nutrition = valid ? nutritionFor(food, grams) : undefined;
 
   return (
     <Card>
@@ -112,47 +112,53 @@ function PortionPicker({
           <Chip
             key={portion.label}
             selected={grams === portion.grams}
-            onClick={() => setGrams(portion.grams)}
+            onClick={() => setAmount(String(portion.grams))}
           >
             1 {portion.label}
           </Chip>
         ))}
-        <Chip selected={grams === 100} onClick={() => setGrams(100)}>
+        <Chip selected={grams === 100} onClick={() => setAmount("100")}>
           100 g
         </Chip>
       </div>
 
-      <label className="mt-4 block text-sm font-medium" htmlFor="grams">
-        Amount
-      </label>
-      <div className="mt-1 flex items-center gap-2">
-        <input
-          id="grams"
-          type="number"
-          min={1}
-          max={3000}
-          value={grams}
-          onChange={(event) =>
-            setGrams(Math.max(1, Math.min(3000, Number(event.target.value) || 0)))
-          }
-          className="min-h-11 w-28 rounded-xl border border-border bg-surface px-3 text-base tabular-nums outline-none focus:border-brand"
-        />
-        <span className="text-sm text-ink-soft">grams</span>
-      </div>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        if (valid) onAdd(grams);
+      }}>
+        <label className="mt-4 block text-sm font-medium" htmlFor="grams">
+          Amount
+        </label>
+        <div className="mt-1 flex items-center gap-2">
+          <input
+            id="grams"
+            type="number"
+            inputMode="decimal"
+            min={1}
+            max={3000}
+            step="any"
+            required
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            className="min-h-11 w-28 rounded-xl border border-border bg-surface px-3 text-base tabular-nums outline-none focus:border-brand"
+          />
+          <span className="text-sm text-ink-soft">grams</span>
+        </div>
 
-      <p className="mt-4 rounded-xl bg-surface-2 p-3 text-sm tabular-nums">
-        <strong>{nutrition.kcal} kcal</strong> · {nutrition.proteinG} g protein ·{" "}
-        {nutrition.fatG} g fat · {nutrition.carbsG} g carbs
-      </p>
+        {nutrition ? <p className="mt-4 rounded-xl bg-surface-2 p-3 text-sm tabular-nums">
+          <strong>{nutrition.kcal} kcal</strong> · {nutrition.proteinG} g protein ·{" "}
+          {nutrition.fatG} g fat · {nutrition.carbsG} g carbs
+        </p> : null}
 
-      <div className="mt-4 flex gap-2">
-        <Button onClick={() => onAdd(grams)} full>
-          Add to today
-        </Button>
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
+        <div className="mt-4 flex gap-2">
+          <Button type="submit" disabled={!valid} className="disabled:opacity-50" full>
+            Add to today
+          </Button>
+          <Button variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      </form>
     </Card>
   );
 }

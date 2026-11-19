@@ -1,5 +1,6 @@
 "use client";
 
+import { AppLink } from "@/components/AppLink";
 import { useEffect, useRef } from "react";
 import { askedSteps, nextStep, STEPS, type AnswerValue } from "@/lib/onboarding";
 import { useStore } from "@/lib/store";
@@ -30,9 +31,10 @@ export function Onboarding() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
+      <h1 className="font-display text-2xl font-semibold tracking-tight">Set up your meal plan</h1>
       <header className="flex items-center justify-between">
         <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
-          Question {askedCount + 1} of about {STEPS.length}
+          Question {askedCount + 1} of {STEPS.length}
         </p>
         {askedCount > 0 ? (
           <button
@@ -91,6 +93,15 @@ export function Onboarding() {
         ) : null}
       </div>
 
+      {answers.height == null || answers.weight == null ? (
+        <AppLink
+          href="/scan"
+          className="inline-flex min-h-12 items-center rounded-2xl border border-border bg-surface-2 px-5 text-sm font-semibold text-brand hover:border-border-strong"
+        >
+          Scan your body
+        </AppLink>
+      ) : null}
+
       <div ref={endRef} />
     </div>
   );
@@ -105,7 +116,7 @@ function CoachBubble({ children }: { children: React.ReactNode }) {
       >
         N
       </div>
-      <p className="max-w-[85%] rounded-2xl rounded-tl-sm bg-surface px-3.5 py-2.5 text-[0.95rem] leading-relaxed">
+      <p className="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm bg-surface px-3.5 py-2.5 text-[0.95rem] leading-relaxed [overflow-wrap:anywhere]">
         {children}
       </p>
     </div>
@@ -114,7 +125,7 @@ function CoachBubble({ children }: { children: React.ReactNode }) {
 
 function UserBubble({ children }: { children: React.ReactNode }) {
   return (
-    <p className="ml-auto max-w-[85%] rounded-2xl rounded-tr-sm bg-brand px-3.5 py-2.5 text-right text-[0.95rem] font-medium text-brand-ink">
+    <p className="ml-auto max-w-[85%] rounded-2xl rounded-tr-sm bg-brand px-3.5 py-2.5 text-right text-[0.95rem] font-medium text-brand-ink [overflow-wrap:anywhere]">
       {children}
     </p>
   );

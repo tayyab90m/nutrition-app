@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { recipesForCountry } from "@nutrifree/data";
 import { derive } from "./derive";
-import { STEPS, type Draft } from "./onboarding";
+import { askedSteps, buildDraft, nextStep, type AnswerMap, type Draft } from "./onboarding";
 import { TIERS } from "./tiers";
 
 const complete: Draft = {
@@ -54,7 +54,7 @@ describe("derive planner", () => {
       excludedRecipeIds: recipesForCountry("PK").map(({ id }) => id),
     });
     expect(derived.day).toBeUndefined();
-    expect(derived.mealProblem).toMatch(/Put a skipped meal back/);
+    expect(derived.mealProblem).toMatch(/Restore a skipped dish/);
   });
 
   it("still builds three distinct GB plans", () => {
@@ -70,15 +70,40 @@ describe("derive planner", () => {
   });
 });
 
-describe("onboarding budget step", () => {
-  it("asks for a daily budget after health in the region's pricing currency", () => {
-    const budget = STEPS.find((step) => step.id === "budget");
-    const healthIndex = STEPS.findIndex((step) => step.id === "health");
-    const budgetIndex = STEPS.findIndex((step) => step.id === "budget");
+describe("onboarding completion", () => {
+  const answers = {
+    name: null,
+    region: "PK",
+    goal: "maintain",
+    sex: "male",
+    age: 30,
+    height: 172,
+    weight: 78,
+    activity: "moderate",
+    dietary: [],
+    health: [],
+  } satisfies AnswerMap;
 
-    expect(budget).toBeDefined();
-    expect(budgetIndex).toBeGreaterThan(healthIndex);
-    expect(budget?.note?.(complete)).toMatch(/Rs/);
-    expect(budget?.note?.({ ...complete, region: "GB" })).toContain("£");
+  it("finishes after the health question without asking for a budget", () => {
+    const { health, ...beforeHealth } = answers;
+    expect(nextStep(beforeHealth, "PK")?.step.id).toBe("health");
+    expect(nextStep({ ...beforeHealth, health }, "PK")).toBeUndefined();
+    expect(buildDraft(answers, "PK").dailyBudget).toBeUndefined();
+  });
+
+  it("uses a saved budget for meal planning and keeps it out of the coach transcript", () => {
+    const saved = { ...answers, budget: 600 };
+    expect(askedSteps(saved, "PK").map(({ step }) => step.id)).not.toContain("budget");
+    expect(buildDraft(saved, "PK").dailyBudget).toBe(600);
+  });
+
+  it("accepts confirmed scan measurements before the rest of onboarding is complete", () => {
+    const early = { name: null, height: 172.5, weight: 78.2 };
+    expect(nextStep(early, "PK")?.step.id).toBe("region");
+    expect(askedSteps(early, "PK").map(({ step }) => step.id)).toEqual(["name"]);
+
+    const saved = { ...answers, ...early };
+    expect(nextStep(saved, "PK")).toBeUndefined();
+    expect(buildDraft(saved, "PK")).toMatchObject({ heightCm: 172.5, weightKg: 78.2 });
   });
 });

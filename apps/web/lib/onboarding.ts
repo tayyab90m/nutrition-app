@@ -20,6 +20,11 @@ import { moneyOf, pricingRegionOf } from "./tiers";
 export type AnswerValue = string | number | string[] | null;
 export type AnswerMap = Record<string, AnswerValue>;
 
+export const MEASUREMENT_BOUNDS = {
+  height: { min: 130, max: 215 },
+  weight: { min: 35, max: 200 },
+};
+
 export interface Draft {
   name?: string;
   region: string;
@@ -39,6 +44,7 @@ export interface Draft {
 
 export type StepInput =
   | { kind: "text"; placeholder: string; maxLength: number }
+  | { kind: "measurement"; label: string; min: number; max: number; whole?: boolean; secondary?: (value: number) => string }
   | { kind: "chips"; options: ChoiceOption[] }
   | { kind: "cards"; options: ChoiceOption[] }
   | { kind: "multi"; options: ChoiceOption[]; noneLabel: string }
@@ -108,26 +114,26 @@ const HEALTH_OPTIONS: ChoiceOption[] = [
   },
 ];
 
-const GOAL_OPTIONS: ChoiceOption[] = [
+export const GOAL_OPTIONS: (ChoiceOption & { value: Goal })[] = [
   {
     value: "lose",
     label: "Lose fat",
-    hint: "A moderate deficit you can hold for months",
+    hint: "I want to work toward gradual fat loss",
   },
   {
     value: "gain",
     label: "Gain weight",
-    hint: "A small surplus, built on protein and lifting",
+    hint: "I want to build strength and gain weight gradually",
   },
   {
     value: "shape",
     label: "Change my shape",
-    hint: "Eat near maintenance, train hard, recompose",
+    hint: "I want to get stronger while staying near my current weight",
   },
   {
     value: "maintain",
     label: "Just eat healthier",
-    hint: "Hold your weight, improve the food",
+    hint: "I want better eating habits without a weight-change target",
   },
 ];
 
@@ -147,7 +153,7 @@ export const STEPS: Step[] = [
   {
     id: "name",
     label: "Name",
-    prompt: () => "Hi — I'm your nutrition coach. What should I call you?",
+    prompt: () => "Hi, I’m your nutrition coach. What should I call you?",
     note: () =>
       "Everything stays on this device. No account, no email, nothing to pay.",
     input: () => ({
@@ -184,6 +190,7 @@ export const STEPS: Step[] = [
     id: "goal",
     label: "Goal",
     prompt: () => "What are you here to do?",
+    note: () => "If you’re unsure where to start, choose Just eat healthier.",
     input: () => ({ kind: "cards", options: GOAL_OPTIONS }),
     apply: (draft, value) => {
       const goal = asString(value);
@@ -195,9 +202,9 @@ export const STEPS: Step[] = [
   {
     id: "sex",
     label: "Sex",
-    prompt: () => "Next, a few numbers. Which does your body match?",
+    prompt: () => "Which sex should I use for your calorie estimate?",
     note: () =>
-      "The calorie formula needs this — it changes the result by about 166 kcal.",
+      "Your answer helps the coach estimate your energy needs.",
     input: () => ({
       kind: "chips",
       options: [
@@ -216,18 +223,20 @@ export const STEPS: Step[] = [
     label: "Age",
     prompt: () => "How old are you?",
     input: () => ({
-      kind: "slider",
+      kind: "measurement",
       min: 14,
       max: 90,
-      step: 1,
-      initial: 30,
-      suffix: "years",
+      whole: true,
+      label: "Age (years)",
     }),
     apply: (draft, value) => {
       const age = asNumber(value);
       if (age) draft.age = age;
     },
-    answerLabel: (value) => `${asNumber(value) ?? 30} years old`,
+    answerLabel: (value) => {
+      const age = asNumber(value);
+      return age === undefined ? "Age not entered" : `${age} years old`;
+    },
   },
   {
     id: "height",
@@ -236,12 +245,9 @@ export const STEPS: Step[] = [
     note: () =>
       "Height is the anchor for everything else, so this one is worth getting right.",
     input: () => ({
-      kind: "slider",
-      min: 130,
-      max: 215,
-      step: 1,
-      initial: 170,
-      suffix: "cm",
+      kind: "measurement",
+      ...MEASUREMENT_BOUNDS.height,
+      label: "Height (cm)",
       secondary: (value) => formatFeetInches(value),
     }),
     apply: (draft, value) => {
@@ -249,28 +255,28 @@ export const STEPS: Step[] = [
       if (height) draft.heightCm = height;
     },
     answerLabel: (value) => {
-      const cm = asNumber(value) ?? 170;
-      return `${cm} cm (${formatFeetInches(cm)})`;
+      const cm = asNumber(value);
+      return cm === undefined ? "Height not entered" : `${cm} cm (${formatFeetInches(cm)})`;
     },
   },
   {
     id: "weight",
     label: "Weight",
     prompt: () => "And roughly what do you weigh?",
-    note: () => "Close is fine. We'll track the 7-day average, not one morning.",
+    note: () => "An approximate weight is fine. You can update it any time.",
     input: () => ({
-      kind: "slider",
-      min: 35,
-      max: 200,
-      step: 1,
-      initial: 70,
-      suffix: "kg",
+      kind: "measurement",
+      ...MEASUREMENT_BOUNDS.weight,
+      label: "Weight (kg)",
     }),
     apply: (draft, value) => {
       const weight = asNumber(value);
       if (weight) draft.weightKg = weight;
     },
-    answerLabel: (value) => `${asNumber(value) ?? 70} kg`,
+    answerLabel: (value) => {
+      const weight = asNumber(value);
+      return weight === undefined ? "Weight not entered" : `${weight} kg`;
+    },
   },
   {
     id: "activity",
@@ -353,37 +359,33 @@ export const STEPS: Step[] = [
         .join(", ");
     },
   },
-  {
-    id: "budget",
-    label: "Daily food budget",
-    prompt: () => "How much can you spend on food in a day?",
-    note: (draft) => {
-      const pricing = pricingRegionOf(draft.region);
-      return `Your budget guides the cost of your meal plans. Prices are in ${pricing.symbol}.`;
-    },
-    input: (draft) => {
-      const pricing = pricingRegionOf(draft.region);
-      return {
-        kind: "slider",
-        min: pricing.budgetRange.min,
-        max: pricing.budgetRange.max,
-        step: pricing.budgetRange.step,
-        initial: pricing.defaultDailyBudget,
-        suffix: pricing.symbol,
-      };
-    },
-    apply: (draft, value) => {
-      const budget = asNumber(value);
-      if (budget && budget > 0) draft.dailyBudget = budget;
-    },
-    answerLabel: (value, draft) => {
-      const budget = asNumber(value);
-      if (!budget) return "I'll decide as I go";
-      return `${moneyOf(budget, draft.region)} a day`;
-    },
-    skipLabel: "Skip",
-  },
 ];
+
+export const BUDGET_SETTING: Step = {
+  id: "budget",
+  label: "Daily food budget",
+  prompt: () => "How much can you spend on food in a day?",
+  input: (draft) => {
+    const pricing = pricingRegionOf(draft.region);
+    return {
+      kind: "slider",
+      min: pricing.budgetRange.min,
+      max: pricing.budgetRange.max,
+      step: pricing.budgetRange.step,
+      initial: pricing.defaultDailyBudget,
+      suffix: pricing.symbol,
+    };
+  },
+  apply: (draft, value) => {
+    const budget = asNumber(value);
+    if (budget && budget > 0) draft.dailyBudget = budget;
+  },
+  answerLabel: (value, draft) => {
+    const budget = asNumber(value);
+    if (!budget) return "Not set";
+    return `${moneyOf(budget, draft.region)} a day`;
+  },
+};
 
 export function emptyDraft(region: string): Draft {
   return { region, dietary: {} };
@@ -398,6 +400,8 @@ export function buildDraft(answers: AnswerMap, fallbackRegion: string): Draft {
     const value = answers[step.id];
     if (value !== null && value !== undefined) step.apply(draft, value);
   }
+  const budget = answers[BUDGET_SETTING.id];
+  if (budget !== null && budget !== undefined) BUDGET_SETTING.apply(draft, budget);
   return draft;
 }
 

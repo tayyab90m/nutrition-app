@@ -1,3 +1,4 @@
+import { AppLink } from "@/components/AppLink";
 import type { ComponentProps, ReactNode } from "react";
 
 export function Card({
@@ -49,18 +50,16 @@ export function Eyebrow({
   );
 }
 
-type ButtonProps = ComponentProps<"button"> & {
+type ButtonStyle = {
   variant?: "primary" | "secondary" | "ghost" | "danger";
   full?: boolean;
 };
 
-export function Button({
+function buttonClass({
   variant = "primary",
   full = false,
   className = "",
-  children,
-  ...rest
-}: ButtonProps) {
+}: ButtonStyle & { className?: string }) {
   const styles = {
     primary: "bg-action text-action-ink font-bold hover:brightness-125",
     secondary:
@@ -69,16 +68,15 @@ export function Button({
     danger: "bg-danger-soft text-danger border border-danger-border",
   }[variant];
 
-  return (
-    <button
-      className={`min-h-12 rounded-2xl px-5 text-[0.9375rem] font-semibold transition ${styles} ${
-        full ? "w-full" : ""
-      } ${className}`}
-      {...rest}
-    >
-      {children}
-    </button>
-  );
+  return `inline-flex min-h-12 items-center justify-center rounded-2xl px-5 text-center text-[0.9375rem] font-semibold transition ${styles} ${full ? "w-full" : ""} ${className}`;
+}
+
+export function Button({ variant, full, className, ...rest }: ComponentProps<"button"> & ButtonStyle) {
+  return <button type="button" className={buttonClass({ variant, full, className })} {...rest} />;
+}
+
+export function ButtonLink({ variant, full, className, ...rest }: ComponentProps<typeof AppLink> & ButtonStyle) {
+  return <AppLink className={buttonClass({ variant, full, className })} {...rest} />;
 }
 
 export function Chip({

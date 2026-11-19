@@ -1,11 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { recipeById } from "@nutrifree/data";
 import { describe, expect, it, vi } from "vitest";
 import { Meals } from "@/components/Meals";
 import { derive, useDerived } from "./derive";
 import type { Draft } from "./onboarding";
+import { formatMealIngredient } from "./plated-portions";
 import { useDraft } from "./store";
-import { moneyOf, TIER_LABEL } from "./tiers";
+import { moneyOf, TIER_LABEL, TIERS } from "./tiers";
 
 vi.mock("./derive", async (importOriginal) => ({
   ...await importOriginal<typeof import("./derive")>(),
@@ -53,11 +55,50 @@ describe("Meals planner", () => {
       expect(html).toContain(`>${label}</span>`);
     }
     expect(html).toMatch(new RegExp(`aria-pressed="true"[^>]*><span[^>]*>${TIER_LABEL[tier]}</span>`));
+    expect(html).toContain(`translateX(${TIERS.indexOf(tier) * 100}%)`);
     expect(derived.day?.meals).toHaveLength(3);
     for (const meal of derived.day?.meals ?? []) {
       const cost = moneyOf(meal.cost, region);
       expect(cost).toMatch(new RegExp(`^${symbol}`));
-      expect(html).toContain(`${cost} · ${meal.kcal} kcal`);
+      expect(html).toContain(`>${cost}</span>`);
+      expect(html).toContain(`${meal.kcal} kcal`);
+    }
+    expect(html).toContain(">Breakfast</span>");
+
+    const day = derived.day;
+    if (!day) throw new Error("Expected a day plan");
+    const samples = [
+      ["pk-paneer-curry", 1, ["1 plate of paneer salan", "2 rotis"]],
+      ["pk-paneer-curry", 1.25, ["1¼ plates of paneer salan", "2½ rotis"]],
+      ["pk-chana-aloo-breakfast", 1.25, ["1¼ bowls of cooked rice"]],
+      ["pk-chicken-karahi", 1, ["1 plate of chicken karahi", "2 rotis"]],
+      ["gb-pb-toast", 1, ["2 slices of toast with peanut butter"]],
+      ["gb-eggs-avocado-toast", 1, ["3 eggs"]],
+      ["gb-eggs-avocado-toast", 1.75, ["About 5 eggs", "About 5 slices of avocado toast"]],
+      ["pk-yogurt-bowl", 1.75, ["840 g of yogurt with fruit"]],
+      ["pk-chikki", 1.5, ["60 g of peanut chikki", "375 mL of milk"]],
+    ] as const;
+    for (const [id, servings, portions] of samples) {
+      const recipe = recipeById(id);
+      if (!recipe) throw new Error(`Missing recipe ${id}`);
+      const [meal] = day.meals;
+      if (!meal) throw new Error("Expected a planned meal");
+      vi.mocked(useDerived).mockReturnValue({
+        ...derived,
+        day: { ...day, meals: [{ ...meal, recipe, servings }] },
+      });
+      const card = renderToStaticMarkup(createElement(Meals));
+      expect(card).toContain("How much to eat");
+      for (const portion of portions) expect(card).toContain(`<li>${portion}</li>`);
+      expect(card).not.toContain("Atta (wholemeal flour)");
+      expect(card).not.toContain("Rice (dry)");
+      expect(card).toContain("How to make it");
     }
   });
+});
+
+it("displays recipe milk in millilitres or litres", () => {
+  const milk = { name: "Milk", grams: 300, aisle: "dairy" } as const;
+  expect(formatMealIngredient(milk, 1.75)).toBe("525 mL");
+  expect(formatMealIngredient(milk, 4)).toBe("1.2 L");
 });

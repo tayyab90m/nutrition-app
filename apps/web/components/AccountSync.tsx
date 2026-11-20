@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { accountStateOf, todayIso, useHydrated, useStore } from "@/lib/store";
 import {
   AccountError, enrollEmail, restoreSession, syncRequest, type AccountUser, type CloudState,
@@ -28,8 +28,39 @@ function writeMarker(marker: SyncMarker) {
   localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker));
 }
 
-export function AccountSync() {
+type EmailSettings = {
+  user?: AccountUser;
+  status: SyncStatus;
+  busy: boolean;
+  message: string;
+  submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  loadSaved: () => void;
+};
+
+const EmailContext = createContext<EmailSettings | null>(null);
+
+export function useEmailSettings() {
+  const settings = useContext(EmailContext);
+  if (!settings) throw new Error("Email settings require AccountSync");
+  return settings;
+}
+
+function LoadingScreen() {
+  return (
+    <section aria-label="Loading your NutriFree data" aria-busy="true" className="space-y-4" role="status">
+      <span className="sr-only">Loading your NutriFree data…</span>
+      <div aria-hidden="true" className="h-32 rounded-[1.75rem] border border-border bg-surface motion-safe:animate-pulse" />
+      <div aria-hidden="true" className="grid gap-4 md:grid-cols-2">
+        <div className="h-48 rounded-[1.375rem] border border-border bg-surface motion-safe:animate-pulse" />
+        <div className="h-48 rounded-[1.375rem] border border-border bg-surface motion-safe:animate-pulse" />
+      </div>
+    </section>
+  );
+}
+
+export function AccountSync({ children }: { children: ReactNode }) {
   const hydrated = useHydrated();
+
   const path = usePathname();
   const [user, setUser] = useState<AccountUser>();
   const [status, setStatus] = useState<SyncStatus>("checking");
@@ -79,7 +110,11 @@ export function AccountSync() {
     const restore = () => {
       if (connected.current) return;
       void restoreSession().then(async (account) => {
-        if (cancelled || !account.email) return;
+        if (cancelled) return;
+        if (!account.email) {
+          setStatus("ready");
+          return;
+        }
         await connect(account, false);
       }).catch((error: unknown) => {
         if (cancelled) return;
@@ -189,40 +224,57 @@ export function AccountSync() {
     }
   }
 
-  if (!hydrated || (path !== "/" && path !== "/me")) return null;
+  const settings = {
+    user, status, busy, message, submit,
+    loadSaved: () => {
+      if (user) void connect(user, false, true).catch(() => setMessage("Couldn’t load the saved copy."));
+    },
+  };
+  const personalPage = path === "/" || path === "/me" || path === "/meals" || path === "/progress" || path === "/scan";
+  if (personalPage && (!hydrated || status === "checking")) return <LoadingScreen />;
 
+  return <EmailContext.Provider value={settings}>{children}</EmailContext.Provider>;
+}
+
+export function EmailForm() {
+  const { submit, busy, message } = useEmailSettings();
   return (
-    <Card className="mb-5">
+    <>
+      <form onSubmit={submit} className="grid grid-cols-1 items-end gap-x-3 gap-y-2.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <label className="block text-sm font-medium">
+          Email
+          <input name="email" type="email" autoComplete="email" required maxLength={254}
+            aria-describedby="account-email-tip" className="mt-1 block w-full rounded-xl border border-border bg-surface-2 p-3" />
+        </label>
+        <p id="account-email-tip" className="row-start-2 text-sm leading-relaxed text-ink-soft sm:col-span-2">{EMAIL_TIP}</p>
+        <Button type="submit" disabled={busy} className="justify-self-start sm:col-start-2 sm:row-start-1">
+          {busy ? "Saving…" : "Save email"}
+        </Button>
+      </form>
+      {message ? <p className="mt-2 text-sm" role="alert">{message}</p> : null}
+    </>
+  );
+}
+
+export function EmailSettingsCard() {
+  const { user, status, loadSaved } = useEmailSettings();
+  return (
+    <Card className="space-y-3 border-brand-border/80 sm:px-6">
+      <h2 className="font-display text-lg font-semibold">{user ? "Email backup" : "Back up your progress"}</h2>
       {user ? (
-        <div className="space-y-2">
-          <p className="text-sm font-semibold">{user.email}</p>
+        <div className="space-y-1">
+          <p className="break-all text-sm font-semibold">{user.email}</p>
           <p className="text-sm text-ink-soft" role="status">
             {status === "saved" ? "Synced to your account."
-              : status === "conflict" ? "Another device has a newer copy. Your changes are still on this device."
+              : status === "conflict" ? "The server has a newer copy. Your changes are still on this device."
                 : status === "offline" ? "Saved on this device. Sync will retry when it can connect."
                   : "Syncing your data…"}
           </p>
           {status === "conflict" ? (
-            <Button variant="secondary" onClick={() => {
-              void connect(user, false, true).catch(() => setMessage("Couldn’t load the saved copy."));
-            }}>Discard local changes and load saved copy</Button>
+            <Button variant="secondary" onClick={loadSaved}>Discard local changes and load saved copy</Button>
           ) : null}
         </div>
-      ) : (
-        <div className="space-y-3">
-          <h2 className="font-display text-lg font-semibold">Save your progress</h2>
-          <form onSubmit={submit} className="space-y-3">
-            <label className="block text-sm font-medium">
-              Email
-              <input name="email" type="email" autoComplete="email" required maxLength={254}
-                aria-describedby="account-email-tip" className="mt-1 block w-full rounded-xl border border-border bg-surface-2 p-3" />
-            </label>
-            <p id="account-email-tip" className="text-sm text-ink-soft">{EMAIL_TIP}</p>
-            <Button type="submit" disabled={busy || status === "checking"}>Save email</Button>
-          </form>
-        </div>
-      )}
-      {message ? <p className="mt-2 text-sm" role="alert">{message}</p> : null}
+      ) : <EmailForm />}
     </Card>
   );
 }

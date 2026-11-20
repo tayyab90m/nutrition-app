@@ -51,49 +51,11 @@ function proteinWeek(
   return { days, logged: logged.length, onTarget, average, peak };
 }
 
-/** A thin dark bar with its share filled, as on the dashboard's top strip. */
-function StatBar({
-  label,
-  eaten,
-  target,
-}: {
-  label: string;
-  eaten: number;
-  target: number;
-}) {
-  const pct = target > 0 ? Math.round((eaten / target) * 100) : 0;
-  return (
-    <div className="min-w-0 flex-1 basis-40">
-      <p className="text-xs font-medium text-ink-faint">{label}</p>
-      <div
-        className="relative mt-2 h-8 overflow-hidden rounded-full bg-feature"
-        role="img"
-        aria-label={`${label}: ${pct}% of today's target`}
-      >
-        <div
-          className="absolute inset-y-0 left-0 rounded-full bg-feature-accent transition-[width] duration-500"
-          style={{ width: `${Math.min(100, pct)}%` }}
-        />
-        {/* The figure sits over the fill, which is a sibling behind it — so
-            on a short bar it would be dark ink on the dark track. Below a
-            quarter full it takes the card's light ink instead. */}
-        <span
-          className={`tnum relative flex h-full items-center pl-3.5 text-xs font-semibold ${
-            pct >= 25 ? "text-feature-accent-ink" : "text-feature-ink"
-          }`}
-        >
-          {pct}%
-        </span>
-      </div>
-    </div>
-  );
-}
-
 function BigStat({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-xs font-medium text-ink-faint">{label}</dt>
-      <dd className="tnum font-display mt-0.5 text-2xl font-light leading-none sm:text-4xl">
+      <dd className="tnum font-display mt-0.5 text-xl font-semibold leading-none sm:text-3xl">
         {value}
       </dd>
     </div>
@@ -166,41 +128,27 @@ export function Today() {
   const daysLogged = new Set(allLogs.map((log) => log.date)).size;
 
   return (
-    <div className="space-y-7">
-      <h1 className="font-display text-[2.5rem] font-normal leading-[1.1] tracking-tight [overflow-wrap:anywhere] sm:text-5xl">
-        {greeting}
-      </h1>
-
-      {/* Where the day stands, in one line: the shares on the left, the
-          figures that answer "what's left?" on the right. */}
-      <section
-        aria-label="Today at a glance"
-        className="flex flex-wrap items-end gap-x-9 gap-y-7"
-      >
-        <div className="flex min-w-0 flex-[999_1_34rem] flex-wrap gap-6">
-          <StatBar label="Calories" eaten={eaten.kcal} target={targets.kcal} />
-          <StatBar label="Protein" eaten={eaten.proteinG} target={targets.proteinG} />
-          <StatBar label="Carbs" eaten={eaten.carbsG} target={targets.carbsG} />
-        </div>
-        <dl className="grid grid-cols-3 gap-x-4 gap-y-2 sm:gap-x-8">
-          <BigStat label="Calories left" value={String(kcalLeft)} />
+    <div className="space-y-5 sm:space-y-6">
+      <header className="dashboard-hero surface-enter rounded-[1.75rem] border border-border px-5 py-6 shadow-card sm:px-8 sm:py-8">
+        <p className="text-sm font-medium text-brand">
+          <time dateTime={date}>{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+            weekday: "long", month: "long", day: "numeric",
+          })}</time>
+        </p>
+        <h1 className="font-display mt-2 text-3xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-5xl">
+          {greeting}
+        </h1>
+        <dl aria-label="Today at a glance" className="mt-5 grid max-w-lg grid-cols-3 gap-3 border-t border-border-strong/60 pt-4 sm:mt-6 sm:gap-6">
+          <BigStat label="Calories left" value={kcalLeft.toLocaleString()} />
           <BigStat label="Protein left" value={`${proteinLeft} g`} />
-          <BigStat
-            label={daysLogged === 1 ? "Day logged" : "Days logged"}
-            value={String(daysLogged)}
-          />
+          <BigStat label={daysLogged === 1 ? "Day logged" : "Days logged"} value={String(daysLogged)} />
         </dl>
-      </section>
+      </header>
 
-      <div className="flex flex-wrap items-stretch gap-5">
+      <div className="grid gap-4 md:grid-cols-2 sm:gap-5">
         {/* Today's ring and macro split. */}
-        <Card className="flex min-w-0 flex-[1_1_19rem] flex-col gap-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <SectionTitle>Today</SectionTitle>
-            <span className="text-xs text-ink-faint">
-              {new Date().toLocaleDateString(undefined, { weekday: "long" })}
-            </span>
-          </div>
+        <Card className="flex min-w-0 flex-col gap-4">
+          <h2 className="font-display text-lg font-semibold">Nutrition today</h2>
           <div className="flex justify-center">
             <CalorieRing eaten={eaten.kcal} target={targets.kcal} />
           </div>
@@ -226,63 +174,10 @@ export function Today() {
           </div>
         </Card>
 
-        {/* The week's protein, from what was actually logged. */}
-        <Card className="flex min-w-0 flex-[1_1_20rem] flex-col gap-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <SectionTitle>Protein</SectionTitle>
-            <span className="text-xs text-ink-faint">last 7 days</span>
-          </div>
-
-          {week.logged === 0 ? (
-            <p className="text-sm leading-relaxed text-ink-soft">
-              Nothing logged in the last week yet. Log a meal and this fills in.
-            </p>
-          ) : (
-            <>
-              <p className="font-display text-4xl font-light leading-none">
-                <span className="tnum">{week.average} g</span>{" "}
-                <span className="text-sm font-normal tracking-normal text-ink-faint">
-                  average
-                </span>
-              </p>
-
-              <ul className="mt-auto flex h-36 items-end gap-2.5">
-                {week.days.map((entry) => (
-                  <li
-                    key={entry.iso}
-                    className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
-                  >
-                    <div
-                      className="w-full rounded-t-full rounded-b-md transition-[height] duration-500"
-                      style={{
-                        height: `${Math.round((entry.proteinG / week.peak) * 100)}%`,
-                        background:
-                          entry.proteinG >= targets.proteinG * 0.9
-                            ? "var(--c-feature-accent)"
-                            : "var(--c-surface-3)",
-                      }}
-                      role="img"
-                      aria-label={`${entry.iso}: ${Math.round(entry.proteinG)} g protein`}
-                    />
-                    <span className="text-[0.6875rem] text-ink-faint">
-                      {entry.label}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <p className="border-t border-border pt-3.5 text-sm leading-relaxed text-ink-soft">
-                {week.onTarget} of {week.logged}{" "}
-                {week.logged === 1 ? "logged day" : "logged days"} on target.
-              </p>
-            </>
-          )}
-        </Card>
-
         {/* The one dark card: what you are eating today, and the next action. */}
-        <section className="flex min-w-0 flex-[1_1_19rem] flex-col gap-5 rounded-[1.375rem] bg-feature p-5 text-feature-ink">
+        <section className="meal-feature flex min-w-0 flex-col gap-4 rounded-[1.375rem] p-5 text-feature-ink shadow-card sm:p-6">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-base font-medium">Today&apos;s meals</h2>
+            <h2 className="font-display text-lg font-semibold">Today&apos;s meals</h2>
             <span className="tnum text-sm font-medium text-feature-accent">
               {day?.tier ? TIER_LABEL[day.tier] : null}
               {day?.tier ? " · " : null}
@@ -324,8 +219,8 @@ export function Today() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span
-                        className={`block truncate text-sm font-medium ${
-                          done ? "text-feature-soft line-through" : ""
+                        className={`block text-sm font-medium [overflow-wrap:anywhere] ${
+                          done ? "text-feature-soft" : ""
                         }`}
                       >
                         {meal.recipe.name}
@@ -352,6 +247,59 @@ export function Today() {
             {nextMeal ? `See ${nextMeal.slot}` : "See the plan"}
           </ButtonLink>
         </section>
+        {/* The week's protein, from what was actually logged. */}
+        <Card className="flex min-w-0 flex-col gap-4 md:col-span-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <SectionTitle>Protein</SectionTitle>
+            <span className="text-xs text-ink-faint">last 7 days</span>
+          </div>
+
+          {week.logged === 0 ? (
+            <p className="text-sm leading-relaxed text-ink-soft">
+              Nothing logged in the last week yet. Log a meal and this fills in.
+            </p>
+          ) : (
+            <>
+              <p className="font-display text-4xl font-light leading-none">
+                <span className="tnum">{week.average} g</span>{" "}
+                <span className="text-sm font-normal tracking-normal text-ink-faint">
+                  average
+                </span>
+              </p>
+
+              <ul className="mt-auto flex h-28 max-w-xl items-end gap-2.5">
+                {week.days.map((entry) => (
+                  <li
+                    key={entry.iso}
+                    className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                  >
+                    <div
+                      className="w-full rounded-t-full rounded-b-md transition-[height] duration-500"
+                      style={{
+                        height: `${Math.round((entry.proteinG / week.peak) * 100)}%`,
+                        background:
+                          entry.proteinG >= targets.proteinG * 0.9
+                            ? "var(--c-feature-accent)"
+                            : "var(--c-surface-3)",
+                      }}
+                      role="img"
+                      aria-label={`${entry.iso}: ${Math.round(entry.proteinG)} g protein`}
+                    />
+                    <span className="text-[0.6875rem] text-ink-faint">
+                      {entry.label}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <p className="border-t border-border pt-3.5 text-sm leading-relaxed text-ink-soft">
+                {week.onTarget} of {week.logged}{" "}
+                {week.logged === 1 ? "logged day" : "logged days"} on target.
+              </p>
+            </>
+          )}
+        </Card>
+
       </div>
 
       {/* The coach's read on the day, in a sentence. */}
@@ -409,7 +357,7 @@ export function Today() {
                 {logs.map((log) => (
                   <li key={log.id} className="flex items-center gap-3 py-3">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
+                      <span className="block text-sm font-medium [overflow-wrap:anywhere]">
                         {log.label}
                       </span>
                       <span className="tnum block text-xs text-ink-faint">

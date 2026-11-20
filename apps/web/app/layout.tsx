@@ -43,7 +43,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   // One theme, so the browser chrome is one colour.
-  themeColor: "#dcefcd",
+  themeColor: "#f3f6ed",
   colorScheme: "light",
   width: "device-width",
   initialScale: 1,
@@ -66,10 +66,9 @@ export default function RootLayout({
         <div className="mx-auto flex w-full max-w-[90rem]">
           <SideNav />
           <div className="min-w-0 flex-1">
-            <main className="mx-auto w-full max-w-screen-sm px-5 pb-28 pt-6 sm:max-w-2xl lg:max-w-5xl lg:px-10 lg:pb-14 lg:pt-10 xl:max-w-6xl">
+            <main className="mx-auto w-full max-w-screen-sm px-4 pb-28 pt-5 sm:max-w-2xl sm:px-6 lg:max-w-5xl lg:px-9 lg:pb-14 lg:pt-10 xl:max-w-6xl">
               <TopBar />
-              <AccountSync />
-              {children}
+              <AccountSync>{children}</AccountSync>
             </main>
           </div>
         </div>

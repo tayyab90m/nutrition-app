@@ -34,6 +34,7 @@ const answer = z.union([z.string().max(256), z.number(), z.array(z.string().max(
 const answers = z.object({
   name: answer, region: answer, goal: answer, sex: answer, age: answer,
   height: answer, weight: answer, activity: answer, dietary: answer, health: answer, budget: answer,
+  emailSetup: z.literal("skipped"),
 }).partial();
 
 const accountState = z.object({

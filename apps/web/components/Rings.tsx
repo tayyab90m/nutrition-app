@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
  * screen, so it always lands on the real value, and skips entirely for anyone
  * who asked for reduced motion.
  */
-export function useCountUp(value: number, durationMs = 900): number {
+export function useCountUp(value: number, durationMs = 450): number {
   const [shown, setShown] = useState(value);
   const fromRef = useRef(value);
   const firstRun = useRef(true);
@@ -60,7 +60,7 @@ export function CalorieRing({
   const ratio = target > 0 ? Math.min(eaten / target, 1) : 0;
   const over = eaten > target;
   const remaining = Math.abs(Math.round(target - eaten));
-  const shown = useCountUp(remaining, 700);
+  const shown = useCountUp(remaining, 450);
 
   return (
     <div className="relative" style={{ width: size, height: size }}>
@@ -129,7 +129,8 @@ export function MacroBar({
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={Math.round(target)}
-        aria-valuenow={Math.round(eaten)}
+        aria-valuenow={Math.min(Math.round(eaten), Math.round(target))}
+        aria-valuetext={`${Math.round(eaten)} of ${Math.round(target)} grams`}
         aria-label={label}
       >
         <div

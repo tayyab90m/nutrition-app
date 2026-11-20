@@ -1,5 +1,7 @@
 "use client";
 
+import { EmailSettingsCard } from "@/components/AccountSync";
+
 import { MEDICAL_DISCLAIMER } from "@nutrifree/engine";
 import { AppLink } from "@/components/AppLink";
 import { useEffect, useState } from "react";
@@ -54,6 +56,8 @@ export default function MePage() {
           Update your measurements, food preferences or budget.
         </p>
       </header>
+
+      <EmailSettingsCard />
 
       <Card>
         <SectionTitle>Your answers</SectionTitle>

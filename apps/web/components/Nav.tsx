@@ -26,13 +26,13 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/95 backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 shadow-[0_-6px_24px_-16px_#18352240] backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="relative isolate mx-auto grid w-full max-w-screen-sm grid-cols-5 px-1 py-1">
         <li aria-hidden="true" className="pointer-events-none absolute inset-x-1 inset-y-1">
           <span
-            className={`block h-full w-1/5 rounded-2xl bg-brand shadow-sm motion-safe:transition-[transform,opacity] motion-safe:duration-200 ${activeIndex < 0 ? "opacity-0" : ""}`}
+            className={`block h-full w-1/5 rounded-2xl bg-brand shadow-sm motion-safe:transition-[transform,opacity] motion-safe:duration-300 motion-indicator ${activeIndex < 0 ? "opacity-0" : ""}`}
             style={{ transform: `translateX(${Math.max(0, activeIndex) * 100}%)` }}
           />
         </li>
@@ -65,7 +65,7 @@ export function SideNav() {
   const activeIndex = useActiveIndex();
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border px-4 py-7 lg:flex">
+    <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-border bg-surface/55 px-4 py-7 lg:flex xl:w-60">
       <AppLink href="/" className="mb-8 flex items-center gap-2.5 px-2">
         <Logo />
         <span className="font-display text-lg font-semibold tracking-tight">
@@ -77,7 +77,7 @@ export function SideNav() {
         <ul className="relative isolate grid auto-rows-[3rem]">
           <li
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 top-0 h-12 py-0.5 motion-safe:transition-[transform,opacity] motion-safe:duration-200 ${activeIndex < 0 ? "opacity-0" : ""}`}
+            className={`pointer-events-none absolute inset-x-0 top-0 h-12 py-0.5 motion-safe:transition-[transform,opacity] motion-safe:duration-300 motion-indicator ${activeIndex < 0 ? "opacity-0" : ""}`}
             style={{ transform: `translateY(${Math.max(0, activeIndex) * 100}%)` }}
           >
             <span className="block h-full rounded-xl bg-brand shadow-sm" />
@@ -114,7 +114,7 @@ export function SideNav() {
 /** Shown above the content on phones and tablets, where there is no sidebar. */
 export function TopBar() {
   return (
-    <header className="mb-5 flex items-center gap-2.5 lg:hidden">
+    <header className="mb-5 flex items-center gap-2.5 border-b border-border pb-4 lg:hidden">
       <Logo />
       <span className="font-display text-base font-semibold tracking-tight">
         NutriFree

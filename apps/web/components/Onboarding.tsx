@@ -1,8 +1,9 @@
 "use client";
 
 import { AppLink } from "@/components/AppLink";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { askedSteps, nextStep, STEPS, type AnswerValue } from "@/lib/onboarding";
+import { AccountError } from "@/lib/account-api";
 import { useStore } from "@/lib/store";
 import { StepControl } from "./StepControl";
 import { EmailForm, useEmailSettings } from "./AccountSync";
@@ -16,8 +17,10 @@ export function Onboarding() {
 
   const asked = askedSteps(answers, region);
   const current = nextStep(answers, region);
-  const { user, status } = useEmailSettings();
+  const { user, status, restorePlan } = useEmailSettings();
   const [showExistingPlan, setShowExistingPlan] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState("");
   const askEmail = current?.step.id === "region" && !user && !answers.emailSetup;
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -35,6 +38,20 @@ export function Onboarding() {
 
   const submit = (value: AnswerValue) => answer(step.id, value);
 
+  async function loadExistingPlan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setRestoring(true);
+    setRestoreError("");
+    try {
+      await restorePlan(String(data.get("planEmail")));
+    } catch (error) {
+      setRestoreError(error instanceof AccountError ? error.message : "Couldn’t load your plan. Please try again.");
+    } finally {
+      setRestoring(false);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="font-display text-2xl font-semibold tracking-tight">Set up your meal plan</h1>
@@ -46,7 +63,17 @@ export function Onboarding() {
           </Button>
           {showExistingPlan ? (
             <Card id="existing-plan" className="mt-2 text-sm text-ink-soft">
-              Open NutriFree in the browser where you saved your plan. That browser can load it automatically.
+              <form onSubmit={loadExistingPlan} className="space-y-3" aria-busy={restoring}>
+                <label className="block font-medium text-ink">
+                  Saved plan email
+                  <input name="planEmail" type="email" autoComplete="email" required maxLength={254}
+                    aria-describedby="existing-plan-tip"
+                    className="mt-1 block min-h-12 w-full rounded-xl border border-border bg-surface-2 px-3 text-base" />
+                </label>
+                <p id="existing-plan-tip">Enter the email you used to save your plan in this browser.</p>
+                <Button type="submit" disabled={restoring}>{restoring ? "Loading your plan…" : "Load my plan"}</Button>
+                {restoreError ? <p role="alert" className="text-danger">{restoreError}</p> : null}
+              </form>
             </Card>
           ) : null}
         </div>

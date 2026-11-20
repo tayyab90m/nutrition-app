@@ -253,5 +253,6 @@ test("shows a loading fallback until the browser session check finishes", async 
   respond();
   await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toBeVisible();
   await page.getByRole("button", { name: "I already have a plan" }).click();
-  await expect(page.getByText("Open NutriFree in the browser where you saved your plan.", { exact: false })).toBeVisible();
+  await expect(page.getByLabel("Saved plan email")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load my plan" })).toBeVisible();
 });

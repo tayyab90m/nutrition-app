@@ -2,9 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { accountStateOf, todayIso, useHydrated, useStore } from "@/lib/store";
+import { accountStateOf, stopSavingAccountOnDevice, todayIso, useHydrated, useStore } from "@/lib/store";
 import {
-  AccountError, enrollEmail, restoreSession, syncRequest, type AccountUser, type CloudState,
+  AccountError, enrollEmail, requestRecoveryEmail, restoreSession, syncRequest, verifyRecoveryLink,
+  type AccountUser, type CloudState,
 } from "@/lib/account-api";
 import { derive } from "@/lib/derive";
 import { buildDraft } from "@/lib/onboarding";
@@ -12,7 +13,7 @@ import { Button, Card } from "./ui";
 
 const ACCOUNT_KEY = "nutrifree-sync";
 const PLAN_NOT_FOUND = "No saved plan was found for this email in this browser.";
-const EMAIL_TIP = "Your email links your meal plans and progress to one record. This browser keeps your access.";
+const EMAIL_TIP = "Use your email to recover your meal plan and progress on another device.";
 type SyncMarker = { userId: string; revision: number; pending: boolean };
 type SyncStatus = "checking" | "ready" | "saving" | "saved" | "offline" | "conflict";
 
@@ -36,7 +37,8 @@ type EmailSettings = {
   message: string;
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   loadSaved: () => void;
-  restorePlan: (email: string) => Promise<void>;
+  restorePlan: (email: string) => Promise<"restored" | "sent">;
+  redeemRecovery: (token: string) => Promise<void>;
 };
 
 const EmailContext = createContext<EmailSettings | null>(null);
@@ -72,7 +74,20 @@ export function AccountSync({ children }: { children: ReactNode }) {
   const connected = useRef(false);
   const suppressChanges = useRef(false);
   const pending = useRef(false);
+  const verifiedSession = useRef(false);
+  const databaseOnly = useRef(false);
   const flush = useRef<(() => void) | undefined>(undefined);
+
+  function remember(marker: SyncMarker) {
+    if (databaseOnly.current) return;
+    if (verifiedSession.current && !marker.pending) {
+      databaseOnly.current = true;
+      stopSavingAccountOnDevice();
+      localStorage.removeItem(ACCOUNT_KEY);
+      return;
+    }
+    writeMarker(marker);
+  }
 
   async function connect(account: AccountUser, importLocal: boolean, discardLocal = false, requireSaved = false) {
     connected.current = false;
@@ -81,6 +96,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
     if (requireSaved && !remote.state) throw new AccountError(404, PLAN_NOT_FOUND);
     const previous = readMarker();
     setUser(account);
+    verifiedSession.current = account.emailVerified;
 
     if (!discardLocal && previous?.userId === account.id && previous.pending && previous.revision !== remote.revision) {
       setStatus("conflict");
@@ -100,7 +116,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
       suppressChanges.current = false;
     }
     marker.current = { userId: account.id, revision: remote.revision, pending: keepLocal };
-    writeMarker(marker.current);
+    remember(marker.current);
     pending.current = keepLocal;
     connected.current = true;
     setStatus(keepLocal ? "saving" : "saved");
@@ -111,10 +127,10 @@ export function AccountSync({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     let cancelled = false;
     const restore = () => {
-      if (connected.current) return;
+      if (connected.current || window.location.pathname === "/recover") return;
       void restoreSession().then(async (account) => {
         if (cancelled) return;
-        if (!account.email || !readMarker()) {
+        if (!account.email) {
           setStatus("ready");
           return;
         }
@@ -162,7 +178,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
         });
         if (stopped || marker.current?.userId !== current.userId) return;
         marker.current = { ...current, revision: result.revision, pending: pending.current };
-        writeMarker(marker.current);
+        remember(marker.current);
         setStatus(pending.current ? "saving" : "saved");
       } catch (error) {
         if (stopped) return;
@@ -195,7 +211,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
       if (suppressChanges.current || JSON.stringify(accountStateOf(next)) === JSON.stringify(accountStateOf(previous))) return;
       pending.current = true;
       const current = marker.current ?? readMarker();
-      if (current) writeMarker({ ...current, pending: true });
+      if (current) remember({ ...current, pending: true });
       schedule();
     });
     window.addEventListener("online", schedule);
@@ -227,24 +243,30 @@ export function AccountSync({ children }: { children: ReactNode }) {
     }
   }
 
-  async function restorePlan(email: string) {
-    let account: AccountUser;
+  async function restorePlan(email: string): Promise<"restored" | "sent"> {
+    const normalized = email.trim().toLowerCase();
     try {
-      account = await restoreSession();
-    } catch (error) {
-      if (error instanceof AccountError && error.status === 401) {
-        throw new AccountError(404, PLAN_NOT_FOUND);
+      const account = await restoreSession();
+      if (account.email?.toLowerCase() === normalized) {
+        await connect(account, false, false, true);
+        return "restored";
       }
-      throw error;
+    } catch (error) {
+      if (!(error instanceof AccountError) || error.status !== 401) throw error;
     }
-    if (account.email?.toLowerCase() !== email.trim().toLowerCase()) {
-      throw new AccountError(404, PLAN_NOT_FOUND);
-    }
-    await connect(account, false, false, true);
+    await requestRecoveryEmail(normalized);
+    return "sent";
+  }
+
+  async function redeemRecovery(token: string) {
+    // Use the verified session on this device without relying on an existing
+    // browser storage marker or a claim about who owns an email address.
+    const account = await verifyRecoveryLink(token);
+    await connect(account, false);
   }
 
   const settings = {
-    user, status, busy, message, submit, restorePlan,
+    user, status, busy, message, submit, restorePlan, redeemRecovery,
     loadSaved: () => {
       if (user) void connect(user, false, true).catch(() => setMessage("Couldn’t load the saved copy."));
     },
@@ -286,7 +308,7 @@ export function EmailSettingsCard() {
           <p className="text-sm text-ink-soft" role="status">
             {status === "saved" ? "Synced to your account."
               : status === "conflict" ? "The server has a newer copy. Your changes are still on this device."
-                : status === "offline" ? "Saved on this device. Sync will retry when it can connect."
+                : status === "offline" ? "Changes are waiting to sync. Keep this tab open until you’re back online."
                   : "Syncing your data…"}
           </p>
           {status === "conflict" ? (

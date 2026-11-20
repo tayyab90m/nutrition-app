@@ -1,13 +1,14 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 test.skip(!process.env.NUTRIFREE_TEST_SYNC, "Requires the local API and test database");
 
-test("syncs progress with email only and keeps it private to the original browser", async ({ page, browser, baseURL }) => {
+test("syncs progress and requires proof of email ownership on a new device", async ({ page, browser, baseURL }) => {
   const email = `sync-${crypto.randomUUID()}@nutrifree.test`;
   await page.goto("/");
   await page.getByRole("textbox", { name: "Your name" }).fill("Sync Test");
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(page.getByText("Your email links your meal plans and progress", { exact: false })).toBeVisible();
+  await expect(page.getByText("Use your email to recover your meal plan and progress", { exact: false })).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Save email", exact: true }).click();
   await expect(page.getByText("Synced to your account.")).toBeVisible();
@@ -45,23 +46,39 @@ test("syncs progress with email only and keeps it private to the original browse
     await other.getByRole("button", { name: "Save email", exact: true }).click();
     await expect(other.getByRole("alert").filter({ hasText: "This email is already in use" })).toContainText("This email is already in use");
     expect((await other.request.get("/api/nutrifree/sync")).status()).toBe(401);
-    await page.evaluate(() => {
-      localStorage.removeItem("nutrifree-v1");
-      localStorage.removeItem("nutrifree-sync");
-    });
-    await page.goto("/");
-    await page.getByRole("button", { name: "I already have a plan" }).click();
-    await page.getByLabel("Saved plan email").fill("other@nutrifree.test");
-    await page.getByRole("button", { name: "Load my plan" }).click();
-    await expect(page.getByText("No saved plan was found for this email in this browser.", { exact: true })).toBeVisible();
-    await page.getByLabel("Saved plan email").fill(email.toUpperCase());
-    await page.getByRole("button", { name: "Load my plan" }).click();
-    await expect(page.getByRole("heading", { name: /Sync Test/ })).toBeVisible();
-    await page.goto("/meals");
-    await expect(page.locator("#breakfast").getByRole("heading", { level: 2 })).toHaveText(dish ?? "");
-    await expect(page.getByRole("button", { name: "Breakfast logged" })).toBeDisabled();
-    await page.goto("/progress");
-    await expect(page.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
+    const mailDirectory = process.env.NUTRIFREE_TEST_MAIL_DIR;
+    const restored = mailDirectory ? other : page;
+    if (mailDirectory) {
+      await other.goto("/");
+      await other.getByRole("button", { name: "I already have a plan" }).click();
+      await other.getByLabel("Saved plan email").fill(email);
+      await other.getByRole("button", { name: "Load my plan" }).click();
+      await expect(other.getByText("If a plan is linked to that email", { exact: false })).toBeVisible();
+
+      let link = "";
+      await expect.poll(async () => {
+        link = await readFile(`${mailDirectory}/${email}.txt`, "utf8").catch(() => "");
+        return link.length > 0;
+      }).toBe(true);
+      await other.goto(link);
+      await other.getByRole("button", { name: "Open my dashboard" }).click();
+      await expect(other.getByRole("heading", { name: /Sync Test/ })).toBeVisible();
+      expect(await other.evaluate(() => [
+        localStorage.getItem("nutrifree-v1"), localStorage.getItem("nutrifree-sync"),
+      ])).toEqual([null, null]);
+    } else {
+      await page.evaluate(() => {
+        localStorage.removeItem("nutrifree-v1");
+        localStorage.removeItem("nutrifree-sync");
+      });
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: /Sync Test/ })).toBeVisible();
+    }
+    await restored.goto("/meals");
+    await expect(restored.locator("#breakfast").getByRole("heading", { level: 2 })).toHaveText(dish ?? "");
+    await expect(restored.getByRole("button", { name: "Breakfast logged" })).toBeDisabled();
+    await restored.goto("/progress");
+    await expect(restored.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
   } finally {
     await second.close();
   }

@@ -54,6 +54,7 @@ export interface PublicUser {
   id: string;
   kind: "guest" | "registered";
   email: string | null;
+  emailVerified: boolean;
   region: string;
   locale: string;
   createdAt: string;
@@ -63,6 +64,7 @@ export function toPublicUser(user: {
   id: string;
   kind: "guest" | "registered";
   email: string | null;
+  emailVerifiedAt: Date | null;
   region: string;
   locale: string;
   createdAt: Date;
@@ -71,6 +73,7 @@ export function toPublicUser(user: {
     id: user.id,
     kind: user.kind,
     email: user.email,
+    emailVerified: user.emailVerifiedAt !== null,
     region: user.region,
     locale: user.locale,
     createdAt: user.createdAt.toISOString(),

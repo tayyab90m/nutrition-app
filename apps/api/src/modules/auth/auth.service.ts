@@ -14,6 +14,7 @@ const PUBLIC_USER_SELECT = {
   id: true,
   kind: true,
   email: true,
+  emailVerifiedAt: true,
   region: true,
   locale: true,
   createdAt: true,

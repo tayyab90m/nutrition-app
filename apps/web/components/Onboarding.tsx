@@ -20,6 +20,7 @@ export function Onboarding() {
   const { user, status, restorePlan } = useEmailSettings();
   const [showExistingPlan, setShowExistingPlan] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [recoverySent, setRecoverySent] = useState(false);
   const [restoreError, setRestoreError] = useState("");
   const askEmail = current?.step.id === "region" && !user && !answers.emailSetup;
   const endRef = useRef<HTMLDivElement>(null);
@@ -43,8 +44,9 @@ export function Onboarding() {
     const data = new FormData(event.currentTarget);
     setRestoring(true);
     setRestoreError("");
+    setRecoverySent(false);
     try {
-      await restorePlan(String(data.get("planEmail")));
+      setRecoverySent(await restorePlan(String(data.get("planEmail"))) === "sent");
     } catch (error) {
       setRestoreError(error instanceof AccountError ? error.message : "Couldn’t load your plan. Please try again.");
     } finally {
@@ -70,8 +72,9 @@ export function Onboarding() {
                     aria-describedby="existing-plan-tip"
                     className="mt-1 block min-h-12 w-full rounded-xl border border-border bg-surface-2 px-3 text-base" />
                 </label>
-                <p id="existing-plan-tip">Enter the email you used to save your plan in this browser.</p>
+                <p id="existing-plan-tip">Enter the email you used to save your plan. On a new device, we’ll email you a one-time link.</p>
                 <Button type="submit" disabled={restoring}>{restoring ? "Loading your plan…" : "Load my plan"}</Button>
+                {recoverySent ? <p role="status">If a plan is linked to that email, you’ll receive a link shortly.</p> : null}
                 {restoreError ? <p role="alert" className="text-danger">{restoreError}</p> : null}
               </form>
             </Card>

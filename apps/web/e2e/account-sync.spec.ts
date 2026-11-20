@@ -45,7 +45,22 @@ test("syncs progress with email only and keeps it private to the original browse
     await other.getByRole("button", { name: "Save email", exact: true }).click();
     await expect(other.getByRole("alert").filter({ hasText: "This email is already in use" })).toContainText("This email is already in use");
     expect((await other.request.get("/api/nutrifree/sync")).status()).toBe(401);
-    await page.reload();
+    await page.evaluate(() => {
+      localStorage.removeItem("nutrifree-v1");
+      localStorage.removeItem("nutrifree-sync");
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "I already have a plan" }).click();
+    await page.getByLabel("Saved plan email").fill("other@nutrifree.test");
+    await page.getByRole("button", { name: "Load my plan" }).click();
+    await expect(page.getByText("No saved plan was found for this email in this browser.", { exact: true })).toBeVisible();
+    await page.getByLabel("Saved plan email").fill(email.toUpperCase());
+    await page.getByRole("button", { name: "Load my plan" }).click();
+    await expect(page.getByRole("heading", { name: /Sync Test/ })).toBeVisible();
+    await page.goto("/meals");
+    await expect(page.locator("#breakfast").getByRole("heading", { level: 2 })).toHaveText(dish ?? "");
+    await expect(page.getByRole("button", { name: "Breakfast logged" })).toBeDisabled();
+    await page.goto("/progress");
     await expect(page.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
   } finally {
     await second.close();

@@ -11,6 +11,7 @@ import { buildDraft } from "@/lib/onboarding";
 import { Button, Card } from "./ui";
 
 const ACCOUNT_KEY = "nutrifree-sync";
+const PLAN_NOT_FOUND = "No saved plan was found for this email in this browser.";
 const EMAIL_TIP = "Your email links your meal plans and progress to one record. This browser keeps your access.";
 type SyncMarker = { userId: string; revision: number; pending: boolean };
 type SyncStatus = "checking" | "ready" | "saving" | "saved" | "offline" | "conflict";
@@ -35,6 +36,7 @@ type EmailSettings = {
   message: string;
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   loadSaved: () => void;
+  restorePlan: (email: string) => Promise<void>;
 };
 
 const EmailContext = createContext<EmailSettings | null>(null);
@@ -72,10 +74,11 @@ export function AccountSync({ children }: { children: ReactNode }) {
   const pending = useRef(false);
   const flush = useRef<(() => void) | undefined>(undefined);
 
-  async function connect(account: AccountUser, importLocal: boolean, discardLocal = false) {
+  async function connect(account: AccountUser, importLocal: boolean, discardLocal = false, requireSaved = false) {
     connected.current = false;
     const remote = await syncRequest<CloudState>("/sync");
     if (remote.userId !== account.id) throw new Error("The signed-in account changed. Sign in again.");
+    if (requireSaved && !remote.state) throw new AccountError(404, PLAN_NOT_FOUND);
     const previous = readMarker();
     setUser(account);
 
@@ -111,7 +114,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
       if (connected.current) return;
       void restoreSession().then(async (account) => {
         if (cancelled) return;
-        if (!account.email) {
+        if (!account.email || !readMarker()) {
           setStatus("ready");
           return;
         }
@@ -224,8 +227,24 @@ export function AccountSync({ children }: { children: ReactNode }) {
     }
   }
 
+  async function restorePlan(email: string) {
+    let account: AccountUser;
+    try {
+      account = await restoreSession();
+    } catch (error) {
+      if (error instanceof AccountError && error.status === 401) {
+        throw new AccountError(404, PLAN_NOT_FOUND);
+      }
+      throw error;
+    }
+    if (account.email?.toLowerCase() !== email.trim().toLowerCase()) {
+      throw new AccountError(404, PLAN_NOT_FOUND);
+    }
+    await connect(account, false, false, true);
+  }
+
   const settings = {
-    user, status, busy, message, submit,
+    user, status, busy, message, submit, restorePlan,
     loadSaved: () => {
       if (user) void connect(user, false, true).catch(() => setMessage("Couldn’t load the saved copy."));
     },

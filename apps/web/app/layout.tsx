@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Sora } from "next/font/google";
 import { BottomNav, SideNav, TopBar } from "@/components/Nav";
+import { AccountSync } from "@/components/AccountSync";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { HOME_DESCRIPTION, HOME_TITLE, previewDeployment, siteUrl } from "@/lib/seo";
 import "./globals.css";
@@ -67,6 +68,7 @@ export default function RootLayout({
           <div className="min-w-0 flex-1">
             <main className="mx-auto w-full max-w-screen-sm px-5 pb-28 pt-6 sm:max-w-2xl lg:max-w-5xl lg:px-10 lg:pb-14 lg:pt-10 xl:max-w-6xl">
               <TopBar />
+              <AccountSync />
               {children}
             </main>
           </div>

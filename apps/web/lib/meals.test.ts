@@ -28,6 +28,8 @@ describe("Meals planner", () => {
   it.each([
     { region: "PK", symbol: "Rs", tier: "economic" },
     { region: "GB", symbol: "£", tier: "premium" },
+    { region: "SA", symbol: "SAR ", tier: "medium" },
+    { region: "JP", symbol: "¥", tier: "economic" },
   ] as const)("shows three tier choices and $symbol per meal for $region", ({ region, symbol, tier }) => {
     const draft: Draft = {
       region,
@@ -56,7 +58,9 @@ describe("Meals planner", () => {
     }
     expect(html).toMatch(new RegExp(`aria-pressed="true"[^>]*><span[^>]*>${TIER_LABEL[tier]}</span>`));
     expect(html).toContain(`translateX(${TIERS.indexOf(tier) * 100}%)`);
-    expect(derived.day?.meals).toHaveLength(3);
+    expect(derived.day?.meals).toHaveLength(4);
+    expect(html).toContain(">Snack</span>");
+    expect(html).toContain("2.75 L of fluids");
     for (const meal of derived.day?.meals ?? []) {
       const cost = moneyOf(meal.cost, region);
       expect(cost).toMatch(new RegExp(`^${symbol}`));
@@ -77,6 +81,8 @@ describe("Meals planner", () => {
       ["gb-eggs-avocado-toast", 1.75, ["About 5 eggs", "About 5 slices of avocado toast"]],
       ["pk-yogurt-bowl", 1.75, ["840 g of yogurt with fruit"]],
       ["pk-chikki", 1.5, ["60 g of peanut chikki", "375 mL of milk"]],
+      ["jp-mandarin-yogurt", 1.5, ["150 mL of unsweetened mandarin juice", "278 g of plain yogurt"]],
+      ["sa-date-almonds", 1, ["25 g of pitted dates", "22 g of unsalted almonds"]],
     ] as const;
     for (const [id, servings, portions] of samples) {
       const recipe = recipeById(id);

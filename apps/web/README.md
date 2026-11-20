@@ -1,14 +1,18 @@
 # NutriFree frontend
 
-The Next.js PWA runs onboarding, nutrition calculations, meal planning and logging on the device. The browser stores the profile and activity locally. API sync is planned.
+The Next.js PWA runs onboarding, nutrition calculations, meal planning and logging on the device. The browser keeps an offline copy. Adding an email creates a database record and a browser session. Onboarding answers, planning preferences, logged meal snapshots and weigh-ins sync to that record. An email alone cannot restore access from a new browser.
 
 ## App flow
 
 1. At `/`, the scripted coach collects country, profile, activity, goal, food rules and health answers. Users can open **Scan your body** during onboarding, confirm their measurements and return to the coach.
 2. The Today screen shows targets when the engine's safety checks allow them. Users can log food by text or from their planned meals.
-3. At `/meals`, users switch among Economic, Medium and Premium and see daily and per-meal prices in the recipe pool's currency. Pakistan uses Rs and Great Britain uses £. Users can swap dishes or generate another day.
+3. At `/meals`, users switch among Economic, Medium and Premium and see daily and per-meal prices in the recipe pool's currency. Pakistan uses Rs, the United Kingdom uses £, Saudi Arabia uses SAR and Japan uses ¥. Other countries show the catalog used for their plan. Each day includes breakfast, lunch, dinner, a snack and an estimated fluid target. Users can swap dishes or generate another day.
 4. At `/learn`, users can open the gain, lose, shape and maintenance guides. At `/progress`, they can record weigh-ins. At `/me`, they can update profile answers and budget or open `/scan`.
 5. At `/scan`, users can open the live camera or choose a recent photo. The live camera shows framing guidance and captures automatically after five continuous seconds in position. MediaPipe draws the body outline and opens a form to confirm measured height and weight. For a completed profile, the engine applies its safety checks before showing BMI. Photos and outlines stay in memory and are cleared when the user leaves the screen. Only confirmed measurements are saved to the local profile.
+
+The country menus draw on dietary guidance about food variety. Recipe nutrition and grocery prices are seed estimates and can vary by ingredients, brands and shops. [Pakistan dietary guidelines](https://pc.gov.pk/uploads/report/Pakistan_Dietary_Nutrition_2019.pdf), [Saudi Healthy Food Palm](https://www.moh.gov.sa/en/healthawareness/pages/saudihealthfoodguide.aspx), [Japan Food Guide](https://www.fao.org/nutrition/education/food-dietary-guidelines/regions/japan/en/)
+
+The fluid card displays the engine’s estimated daily target. Juice recipes use unsweetened juice and cap the planned portion at 150 mL. [NHS guidance on hydration](https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/water-drinks-nutrition/)
 
 ## Run and test
 
@@ -44,3 +48,6 @@ In Vercel, connect `tayyab90m/nutrition-app`, set the root directory to `apps/we
 Set `NUTRIFREE_SITE_URL` to the preferred public origin if it differs from Vercel's production URL. This origin drives the canonical links, social previews and `/sitemap.xml`. The sitemap lists the homepage and nutrition guides. Preview deployments and personal app screens ask search engines to skip indexing them.
 
 See [architecture and project instructions](../../AGENTS.md).
+
+
+The web build proxies `/api/nutrifree/*` to `NUTRIFREE_API_ORIGIN` with same-origin authentication cookies. Development defaults to the local API on port 4000. Configure a test API explicitly when testing a production build locally. Apply the account-state Prisma migration before enabling sync in production. Leave `COOKIE_DOMAIN` unset for the proxy.

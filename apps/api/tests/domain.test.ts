@@ -2,7 +2,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app";
-import { createGuest, onboard, registerUser, type Identity } from "./helpers";
+import { createGuest, onboard, registerUser, uniqueEmail, type Identity } from "./helpers";
 
 function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
@@ -32,6 +32,55 @@ describe("profile, targets, plans, logs, foods, weigh-ins", () => {
     assert.equal(ready.statusCode, 200);
     assert.equal(ready.json().checks.database, "ok");
     assert.ok(ready.json().rateLimitStore);
+  });
+
+  it("creates an email-only guest and rejects reuse without issuing a session", async () => {
+    const email = uniqueEmail("email-only");
+    const created = await app.inject({
+      method: "POST", url: "/v1/auth/email", payload: { email: email.toUpperCase(), tokenDelivery: "body" },
+    });
+    assert.equal(created.statusCode, 201);
+    assert.equal(created.json().user.email, email);
+    assert.equal(created.json().user.kind, "guest");
+    assert.equal(created.json().accessToken, undefined);
+    assert.ok(created.cookies.some((cookie) => cookie.name === "nf_at" && cookie.httpOnly));
+
+    const duplicate = await app.inject({ method: "POST", url: "/v1/auth/email", payload: { email } });
+    assert.equal(duplicate.statusCode, 409);
+    assert.equal(duplicate.cookies.length, 0);
+  });
+
+  it("restores website data across sessions, isolates users and rejects stale writes", async () => {
+    const state = {
+      answers: { name: "Test guest", height: 175, goal: "maintain" },
+      region: "PK", seed: "seed", dayNonce: 0, tier: "medium",
+      recentBySlot: {}, excludedRecipeIds: [],
+      weighIns: [{ date: "2026-11-20", weightKg: 75 }],
+      logs: [{ id: "test-log", date: "2026-11-20", label: "Banana", grams: 100,
+        kcal: 89, proteinG: 1.1, fatG: 0.3, carbsG: 22.8, source: "search" }],
+    };
+    const save = await app.inject({
+      method: "PUT", url: "/v1/sync", headers: user.headers,
+      payload: { userId: user.userId, revision: 0, state },
+    });
+    assert.equal(save.statusCode, 200, save.body);
+    assert.equal(save.json().revision, 1);
+    const stale = await app.inject({
+      method: "PUT", url: "/v1/sync", headers: user.headers,
+      payload: { userId: user.userId, revision: 0, state },
+    });
+    assert.equal(stale.statusCode, 409);
+    const other = await registerUser(app);
+    const privateRead = await app.inject({ method: "GET", url: "/v1/sync", headers: other.headers });
+    assert.equal(privateRead.json().state, null);
+    const wrongUser = await app.inject({
+      method: "PUT", url: "/v1/sync", headers: other.headers,
+      payload: { userId: user.userId, revision: 1, state },
+    });
+    assert.equal(wrongUser.statusCode, 409);
+    const restore = await app.inject({ method: "GET", url: "/v1/sync", headers: user.headers });
+    assert.equal(restore.headers["cache-control"], "private, no-store");
+    assert.deepEqual(restore.json().state, state);
   });
 
   it("says there is no profile yet rather than inventing one", async () => {
@@ -644,5 +693,7 @@ describe("profile, targets, plans, logs, foods, weigh-ins", () => {
     const codes = (response.json().regions as { code: string }[]).map((r) => r.code);
     assert.ok(codes.includes("PK"));
     assert.ok(codes.includes("GB"));
+    assert.ok(codes.includes("SA"));
+    assert.ok(codes.includes("JP"));
   });
 });

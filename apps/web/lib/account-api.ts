@@ -1,0 +1,77 @@
+import type { AccountState } from "./store";
+
+export interface AccountUser {
+  id: string;
+  email: string | null;
+  kind: "guest" | "registered";
+}
+
+export interface CloudState {
+  userId: string;
+  revision: number;
+  state: AccountState | null;
+}
+
+export class AccountError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+let csrfToken: string | undefined;
+let refresh: Promise<AccountUser> | undefined;
+
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  if (method !== "GET" && !csrfToken) {
+    csrfToken = (await request<{ csrfToken: string }>("/auth/csrf")).csrfToken;
+  }
+  const response = await fetch(`/api/nutrifree${path}`, {
+    method,
+    cache: "no-store",
+    credentials: "same-origin",
+    signal: AbortSignal.timeout(45_000),
+    headers: {
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(method === "GET" || !csrfToken ? {} : { "x-csrf-token": csrfToken }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw new AccountError(response.status, result?.error?.message ?? "The server is temporarily unavailable.");
+  if (result?.csrfToken) csrfToken = result.csrfToken;
+  return result as T;
+}
+
+function refreshSession() {
+  refresh ??= (async () => {
+    const renew = async () => {
+      // Another tab may have renewed the shared cookies while we waited.
+      try {
+        return (await request<{ user: AccountUser }>("/auth/me")).user;
+      } catch (error) {
+        if (!(error instanceof AccountError) || error.status !== 401) throw error;
+      }
+      return (await request<{ user: AccountUser }>("/auth/refresh", "POST", {})).user;
+    };
+    return navigator.locks ? navigator.locks.request("nutrifree-auth-refresh", renew) : renew();
+  })().finally(() => { refresh = undefined; });
+  return refresh;
+}
+
+export function restoreSession() {
+  return refreshSession();
+}
+
+export async function enrollEmail(email: string) {
+  return (await request<{ user: AccountUser }>("/auth/email", "POST", { email })).user;
+}
+
+export async function syncRequest<T>(path: string, method?: string, body?: unknown) {
+  try {
+    return await request<T>(path, method, body);
+  } catch (error) {
+    if (!(error instanceof AccountError) || error.status !== 401) throw error;
+    await refreshSession();
+    return request<T>(path, method, body);
+  }
+}

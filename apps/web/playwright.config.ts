@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = "http://127.0.0.1:3030";
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 3030);
+const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -27,7 +28,7 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 320, height: 740 } } },
   ],
   webServer: {
-    command: "pnpm exec next start -H 127.0.0.1 -p 3030",
+    command: `pnpm exec next start -H 127.0.0.1 -p ${port}`,
     url: baseURL,
     timeout: 30_000,
   },

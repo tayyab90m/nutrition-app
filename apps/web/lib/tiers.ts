@@ -14,10 +14,7 @@ export function isTier(value: unknown): value is Tier {
   return value === "economic" || value === "medium" || value === "premium";
 }
 
-/**
- * Dish costs are quoted in the pool's currency (Rs for the South Asian
- * pool, £ for the European one), not the shopper's local currency.
- */
+/** Dish costs use the currency of the catalog the plan draws from. */
 export function pricingRegionOf(countryCode: string): Region {
   return regionOf(poolRegionFor(countryCode));
 }

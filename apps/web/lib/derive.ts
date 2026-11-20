@@ -4,6 +4,8 @@ import {
   countryOf,
   poolRegionFor,
   recipesForCountry,
+  recipeById,
+  recipeServingGrams,
 } from "@nutrifree/data";
 import {
   assessSafety,
@@ -14,9 +16,10 @@ import {
   healthyWeightRangeKg,
   NoFeasiblePlanError,
   solveDayPlan,
-  THREE_MEAL_SHARE,
   type BmiClass,
   type DayPlan,
+  type MealSlot,
+  type PlannedMeal,
   type Profile,
   type SafetyAssessment,
   type Targets,
@@ -24,7 +27,7 @@ import {
 } from "@nutrifree/engine";
 import { useMemo } from "react";
 import { profileOf, type Draft } from "./onboarding";
-import { useDraft, useStore } from "./store";
+import { useDraft, useLogsForDate, useStore, useTodayIso, type FoodLogEntry } from "./store";
 import { pricingRegionOf, TIERS } from "./tiers";
 
 export interface Derived {
@@ -57,6 +60,8 @@ export function derive(
     dayNonce: number;
     recentBySlot: Record<string, string[]>;
     tier: Tier;
+    date?: string;
+    logs?: FoodLogEntry[];
   },
 ): Derived {
   const region = pricingRegionOf(draft.region);
@@ -84,14 +89,34 @@ export function derive(
     excludedRecipeIds: options.excludedRecipeIds,
   };
 
+  const fixedMeals: Partial<Record<MealSlot, PlannedMeal>> = {};
+  for (const log of options.logs ?? []) {
+    if (options.date && log.date !== options.date) continue;
+    const entry = log.plannedMeal;
+    if (!entry || fixedMeals[entry.slot]) continue;
+    const recipe = entry.snapshot?.recipe ?? recipeById(entry.recipeId);
+    if (!recipe) continue;
+    const servings = Math.round(4 * log.grams / recipeServingGrams(recipe)) / 4;
+    fixedMeals[entry.slot] = entry.snapshot ?? {
+      slot: entry.slot,
+      recipe,
+      servings,
+      kcal: log.kcal,
+      proteinG: log.proteinG,
+      fatG: log.fatG,
+      carbsG: log.carbsG,
+      cost: Math.round(recipe.costPerServing * servings * 100) / 100,
+    };
+  }
+
   const solveOptions = {
     pool: recipesForCountry(draft.region),
     targets,
     region: poolRegionFor(draft.region),
     dietary,
     avoidBySlot: options.recentBySlot,
-    slots: THREE_MEAL_SHARE,
-    seed: `${options.seed}|${options.dayNonce}`,
+    fixedMeals,
+    seed: `${options.seed}|${options.date ?? ""}|${options.dayNonce}`,
     ...(draft.dailyBudget && draft.dailyBudget > 0
       ? { dailyBudget: draft.dailyBudget }
       : {}),
@@ -127,6 +152,8 @@ export function derive(
 
 export function useDerived(): Derived {
   const draft = useDraft();
+  const date = useTodayIso();
+  const logs = useLogsForDate(date);
   const seed = useStore((s) => s.seed);
   const excludedRecipeIds = useStore((s) => s.excludedRecipeIds);
   const recentBySlot = useStore((s) => s.recentBySlot);
@@ -137,11 +164,13 @@ export function useDerived(): Derived {
     () =>
       derive(draft, {
         seed,
+        date,
+        logs,
         excludedRecipeIds,
         dayNonce,
         recentBySlot,
         tier,
       }),
-    [draft, seed, excludedRecipeIds, dayNonce, recentBySlot, tier],
+    [draft, date, logs, seed, excludedRecipeIds, dayNonce, recentBySlot, tier],
   );
 }

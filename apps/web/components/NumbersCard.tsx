@@ -127,8 +127,8 @@ export function NumbersCard({ derived }: { derived: Derived }) {
             />
           ) : null}
           <Row
-            label="Water"
-            value={`${(targets.waterMl / 1000).toFixed(1)} L`}
+            label="Daily fluids"
+            value={`${targets.waterMl / 1000} L`}
             onClick={() => explain("Water", "waterMl")}
           />
         </Card>

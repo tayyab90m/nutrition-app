@@ -137,6 +137,8 @@ export interface SolveOptions {
   dietary?: DietaryRules;
   /** Which meals make up the day. Defaults to `SLOT_SHARE` (with a snack). */
   slots?: SlotShares;
+  /** Logged portions are included in totals and kept unchanged. */
+  fixedMeals?: Partial<Record<MealSlot, PlannedMeal>>;
   /**
    * Dishes already served in a slot recently, newest last. They are skipped
    * so a swap keeps finding something new — until the slot runs out of
@@ -182,10 +184,15 @@ export function solveDayPlan(options: SolveOptions): DayPlan {
   const targetDensity = targets.proteinG / targets.kcal;
   const allowance = budgetAllowance(options);
   const shares = sharesOf(options);
-  const used = new Set<string>();
+  const used = new Set(Object.values(options.fixedMeals ?? {}).map((meal) => meal.recipe.id));
   const meals: PlannedMeal[] = [];
 
   for (const slot of slotsOf(options)) {
+    const fixed = options.fixedMeals?.[slot];
+    if (fixed) {
+      meals.push(fixed);
+      continue;
+    }
     const slotKcal = slotKcalOf(options, slot);
     const unused = (pool: Recipe[]) => pool.filter((r) => !used.has(r.id));
 
@@ -308,6 +315,7 @@ export function swapMeal(
   slot: MealSlot,
   options: Omit<SolveOptions, "tier">,
 ): DayPlan {
+  if (options.fixedMeals?.[slot]) return plan;
   const current = plan.meals.find((m) => m.slot === slot);
   if (!current) return plan;
 
@@ -468,8 +476,10 @@ function assemble(meals: PlannedMeal[], options: SolveOptions): DayPlan {
     }),
     { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 },
   );
-  const dailyCost = round2(meals.reduce((sum, m) => sum + m.cost, 0));
-  const currency = meals[0]?.recipe.currency ?? "USD";
+  const currency = meals.find((m) => m.recipe.region === options.region)?.recipe.currency
+    ?? options.pool.find((recipe) => recipe.region === options.region)?.currency
+    ?? meals[0]?.recipe.currency ?? "USD";
+  const dailyCost = round2(meals.reduce((sum, m) => sum + (m.recipe.currency === currency ? m.cost : 0), 0));
 
   const plan: DayPlan = {
     tier: options.tier,
@@ -515,6 +525,7 @@ function reduceCost(
   let best = plan;
 
   for (const meal of plan.meals) {
+    if (options.fixedMeals?.[meal.slot]) continue;
     const slotKcal = slotKcalOf(options, meal.slot);
     for (const candidate of candidatesFor(
       meal.slot,
@@ -559,6 +570,7 @@ function improveProteinFit(
   let bestGap = proteinGap(plan, options);
 
   for (const meal of plan.meals) {
+    if (options.fixedMeals?.[meal.slot]) continue;
     const slotKcal = slotKcalOf(options, meal.slot);
     for (const candidate of candidatesFor(
       meal.slot,
@@ -603,7 +615,7 @@ function closeKcalGap(plan: DayPlan, options: SolveOptions): DayPlan {
       .map((m, index) => ({ m, index }))
       // Snack flexes first, then the largest meals.
       .sort((a, b) => slotFlexibility(b.m.slot) - slotFlexibility(a.m.slot))
-      .find(({ m }) => canStep(m, direction));
+      .find(({ m }) => !options.fixedMeals?.[m.slot] && canStep(m, direction));
     if (!adjustable) break;
 
     const target = meals[adjustable.index];

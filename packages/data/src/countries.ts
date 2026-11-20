@@ -1,15 +1,7 @@
 import type { Recipe } from "@nutrifree/engine";
 import { ALL_RECIPES } from "./pool";
 
-/**
- * Every country, and the cuisine we plan meals from for it.
- *
- * The recipe pools are regional, not national: there will never be a pool per
- * country, and pretending otherwise would mean either 195 thin pools or
- * telling someone in Nepal that we have Nepali dishes when we have Pakistani
- * ones. So a country picks a cuisine, a cuisine picks a pool, and the UI says
- * plainly which cuisine it is showing when it is not the country's own.
- */
+/** Countries use a dedicated catalog when one is available, with an explicit cuisine fallback. */
 export type Cuisine =
   | "south-asia"
   | "middle-east"
@@ -32,14 +24,10 @@ export interface Country {
 
 /** Which pool's dishes a cuisine is served from today. */
 const POOL_FOR_CUISINE: Record<Cuisine, string> = {
-  // Written pools.
   "south-asia": "PK",
   europe: "GB",
-  // No pool of their own yet. Rice-and-spice cuisines are served the South
-  // Asian pool; the rest the European one. Both are a stand-in, and the UI
-  // says so rather than passing them off as local.
-  "middle-east": "PK",
-  "east-asia": "PK",
+  "middle-east": "SA",
+  "east-asia": "JP",
   "southeast-asia": "PK",
   africa: "PK",
   "north-america": "GB",
@@ -48,7 +36,7 @@ const POOL_FOR_CUISINE: Record<Cuisine, string> = {
 };
 
 /** Cuisines we have actually written dishes for. */
-export const CUISINES_WITH_POOLS: Cuisine[] = ["south-asia", "europe"];
+export const CUISINES_WITH_POOLS: Cuisine[] = ["south-asia", "europe", "middle-east", "east-asia"];
 
 export const CUISINE_LABELS: Record<Cuisine, string> = {
   "south-asia": "South Asian",
@@ -306,13 +294,13 @@ export function cuisineFor(code: string | undefined): Cuisine {
  * the meals come from a neighbouring cuisine, and the UI must say so.
  */
 export function hasOwnCuisine(code: string | undefined): boolean {
-  return CUISINES_WITH_POOLS.includes(cuisineFor(code));
+  const country = countryOf(code);
+  return poolRegionFor(country.code) === country.code;
 }
 
 /** The cuisine actually being served for a country. */
 export function servedCuisineFor(code: string | undefined): Cuisine {
-  const pool = POOL_FOR_CUISINE[cuisineFor(code)];
-  return pool === "PK" ? "south-asia" : "europe";
+  return cuisineFor(poolRegionFor(code));
 }
 
 /**
@@ -326,6 +314,5 @@ export function poolRegionFor(code: string | undefined): string {
 
 /** The dishes to plan from for a country. Never empty. */
 export function recipesForCountry(code: string | undefined): Recipe[] {
-  const pool = POOL_FOR_CUISINE[cuisineFor(code)];
-  return ALL_RECIPES.filter((r) => r.region === pool);
+  return ALL_RECIPES.filter((r) => r.region === poolRegionFor(code));
 }

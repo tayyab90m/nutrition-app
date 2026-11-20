@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useDerived } from "@/lib/derive";
-import { isPlannedMealLogged, todayIso, useDraft, useStore } from "@/lib/store";
+import { isPlannedMealLogged, todayIso, useTodayIso, useDraft, useStore } from "@/lib/store";
 import { moneyOf, TIER_LABEL } from "@/lib/tiers";
 import { LogFood } from "./LogFood";
 import { CalorieRing, MacroBar } from "./Rings";
@@ -104,7 +104,7 @@ function BigStat({ label, value }: { label: string; value: string }) {
 export function Today() {
   const draft = useDraft();
   const derived = useDerived();
-  const date = todayIso();
+  const date = useTodayIso();
   // Select the stable array and filter outside the selector: a fresh array from
   // a zustand selector gives useSyncExternalStore a new snapshot every render,
   // which React treats as an endless update loop.
@@ -332,7 +332,7 @@ export function Today() {
                       </span>
                       <span className="tnum block text-xs text-feature-soft">
                         <span className="capitalize">{meal.slot}</span> ·{" "}
-                        {moneyOf(meal.cost, draft.region)}
+                        {moneyOf(meal.cost, meal.recipe.region)}
                       </span>
                     </span>
                     <span className="tnum whitespace-nowrap text-xs font-medium text-feature-accent">

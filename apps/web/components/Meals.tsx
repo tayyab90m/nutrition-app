@@ -1,11 +1,12 @@
 "use client";
 
+import { countryOf, hasOwnCuisine, poolRegionFor } from "@nutrifree/data";
 import { ACTIVITY_LABELS, type MealSlot, type PlannedMeal } from "@nutrifree/engine";
 import { AppLink } from "@/components/AppLink";
 import { useEffect, useState } from "react";
 import { useDerived } from "@/lib/derive";
 import { formatMealIngredient, platedPortions } from "@/lib/plated-portions";
-import { isPlannedMealLogged, todayIso, useDraft, useHydrated, useLogsForDate, useStore } from "@/lib/store";
+import { isPlannedMealLogged, useTodayIso, useDraft, useHydrated, useLogsForDate, useStore } from "@/lib/store";
 import { moneyOf, TIER_LABEL, TIERS } from "@/lib/tiers";
 import { SafetyCard } from "./SafetyCard";
 import { Button, ButtonLink, Card, EmptyState, Eyebrow, SwapIcon } from "./ui";
@@ -18,7 +19,7 @@ const SLOT_LABEL: Record<MealSlot, string> = {
 };
 
 export function Meals() {
-  const logs = useLogsForDate(todayIso());
+  const logs = useLogsForDate(useTodayIso());
   const logPlannedMeal = useStore((state) => state.logPlannedMeal);
   const hydrated = useHydrated();
   const draft = useDraft();
@@ -47,7 +48,7 @@ export function Meals() {
     return (
       <EmptyState
         title="No meals yet"
-        body="Answer a few questions and I'll pick three meals a day around your numbers."
+        body="Answer a few questions to get a full day of meals and a snack."
         action={<ButtonLink href="/">Talk to the coach</ButtonLink>}
       />
     );
@@ -75,15 +76,23 @@ export function Meals() {
   const rules = describeRules(draft);
   const selectedTier = day.tier;
   const currencyCountry = draft.region;
+  const country = countryOf(currencyCountry);
+  const catalog = countryOf(poolRegionFor(currencyCountry));
+  const waterLitres = derived.targets.waterMl / 1000;
 
   return (
     <div className="space-y-5">
       <header>
         <Eyebrow>{todayLabel()}</Eyebrow>
         <h1 className="font-display mt-1.5 text-3xl font-semibold">
-          Your three meals
+          Your full-day meal plan
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">{rules}</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          {hasOwnCuisine(country.code)
+            ? `Menu for ${country.name} · Estimated grocery costs`
+            : `Menu for ${country.name} uses recipes and estimated prices from ${catalog.name}.`}
+        </p>
       </header>
 
       <div
@@ -123,15 +132,19 @@ export function Meals() {
           );
         })}
       </div>
-      {/* Three meals sit side by side once the screen can hold them. The cards
-          stretch to a common height and push their footer down, so the Swap
-          buttons line up even when one dish name wraps onto a second line. */}
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <Card>
+        <h2 className="font-display text-lg font-semibold">Water for the day</h2>
+        <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+          Aim for about <strong className="text-ink">{waterLitres} L of fluids</strong>, spread throughout the day.
+          Choose water often and drink more when it is hot or you are active. Follow any fluid limit from your care team.
+        </p>
+      </Card>
+
+      <ul className="grid gap-3 sm:grid-cols-2">
         {day.meals.map((meal) => (
           <li key={meal.slot} id={meal.slot} className="h-full scroll-mt-5">
             <MealCard
               meal={meal}
-              country={currencyCountry}
               logged={isPlannedMealLogged(logs, meal)}
               onLog={() => logPlannedMeal(meal)}
               onSwap={() => swapSlot(meal.slot, meal.recipe.id)}
@@ -148,9 +161,12 @@ export function Meals() {
         </span>
       </div>
 
+      {day.meals.some((meal) => meal.recipe.currency !== day.currency) ? (
+        <p className="text-sm text-ink-soft">The day’s cost excludes meals priced in another currency.</p>
+      ) : null}
       {day.withinTierBudget === false && day.budgetAllowance !== undefined ? (
         <p className="px-1 text-sm leading-relaxed text-ink-soft">
-          This plan costs more than its daily budget of{" "}
+          {selectedTier === "premium" ? "This plan costs less than the Premium spending target of " : "This plan costs more than its daily budget of "}
           {moneyOf(day.budgetAllowance, currencyCountry)}.
         </p>
       ) : null}
@@ -182,13 +198,11 @@ export function Meals() {
 
 function MealCard({
   meal,
-  country,
   logged,
   onLog,
   onSwap,
 }: {
   meal: PlannedMeal;
-  country: string;
   logged: boolean;
   onLog: () => void;
   onSwap: () => void;
@@ -204,7 +218,7 @@ function MealCard({
             {SLOT_LABEL[meal.slot]}
           </span>
           <span className="tnum shrink-0 text-sm font-semibold text-ink">
-            {moneyOf(meal.cost, country)}
+            {moneyOf(meal.cost, meal.recipe.region)}
           </span>
         </div>
         <h2 className="font-display mt-3 text-lg font-medium leading-snug">
@@ -249,7 +263,8 @@ function MealCard({
         <button
           type="button"
           onClick={onSwap}
-          className="flex min-h-11 items-center gap-2 justify-self-end rounded-full border border-border px-3.5 text-sm font-semibold text-ink-soft transition hover:border-border-strong hover:text-ink"
+          disabled={logged}
+          className="flex min-h-11 items-center gap-2 justify-self-end rounded-full border border-border px-3.5 text-sm font-semibold text-ink-soft transition enabled:hover:border-border-strong enabled:hover:text-ink disabled:opacity-50"
         >
           <SwapIcon />
           Swap

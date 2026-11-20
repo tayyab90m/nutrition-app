@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { recipesForCountry } from "@nutrifree/data";
 import { derive } from "./derive";
 import { askedSteps, buildDraft, nextStep, type AnswerMap, type Draft } from "./onboarding";
+import { useStore } from "./store";
 import { TIERS } from "./tiers";
 
 const complete: Draft = {
@@ -38,6 +39,30 @@ describe("derive planner", () => {
     expect(derived.days?.medium?.dailyCost).toBeLessThan(
       derived.days?.premium?.dailyCost ?? 0,
     );
+  });
+
+  it("keeps a logged meal fixed across tier changes until the next local day", () => {
+    const state = useStore.getState();
+    try {
+      useStore.setState({ logs: [], recentBySlot: {} });
+      const meal = derive(complete, options).day?.meals[0];
+      if (!meal) throw new Error("Expected a meal");
+      useStore.getState().logPlannedMeal(meal);
+      useStore.getState().swapSlot(meal.slot, meal.recipe.id);
+      const { logs, recentBySlot } = useStore.getState();
+      expect(recentBySlot).toEqual({});
+      const date = logs[0]?.date;
+      expect(date).toBeDefined();
+      const refreshed = derive({ ...complete, region: "JP" }, { ...options, date, logs, dayNonce: 1 });
+      for (const day of Object.values(refreshed.days ?? {})) {
+        expect(day.meals.find((entry) => entry.slot === meal.slot)).toEqual(meal);
+        expect(day.currency).toBe("JPY");
+      }
+      const tomorrow = derive({ ...complete, region: "JP" }, { ...options, date: "2099-01-01", logs });
+      expect(tomorrow.day?.meals.find((entry) => entry.slot === meal.slot)?.recipe.region).toBe("JP");
+    } finally {
+      useStore.setState(state);
+    }
   });
 
   it.each(TIERS)("selects the %s plan without a stated budget", (tier) => {

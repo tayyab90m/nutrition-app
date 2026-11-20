@@ -93,6 +93,7 @@ model User {
   updatedAt       DateTime  @updatedAt
 
   credential      Credential?
+  accountState    AccountState?
   sessions        Session[]
   profile         Profile?
   targets         Target[]
@@ -404,4 +405,15 @@ model ConsentLog {
 
   @@index([userId, createdAt])
   @@map("consent_log")
+}
+
+model AccountState {
+  userId    String   @id @db.Uuid
+  revision  Int
+  state     Json
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("account_states")
 }

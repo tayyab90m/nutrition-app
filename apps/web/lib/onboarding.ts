@@ -103,6 +103,8 @@ const DIETARY_OPTIONS: ChoiceOption[] = [
   { value: `${ALLERGY_PREFIX}fish`, label: "No fish" },
   { value: `${ALLERGY_PREFIX}gluten`, label: "No gluten" },
   { value: `${ALLERGY_PREFIX}sesame`, label: "No sesame" },
+  { value: `${ALLERGY_PREFIX}soy`, label: "No soy" },
+  { value: `${ALLERGY_PREFIX}sulfites`, label: "No sulfites" },
 ];
 
 const HEALTH_OPTIONS: ChoiceOption[] = [
@@ -155,7 +157,7 @@ export const STEPS: Step[] = [
     label: "Name",
     prompt: () => "Hi, I’m your nutrition coach. What should I call you?",
     note: () =>
-      "Everything stays on this device. No account, no email, nothing to pay.",
+      "You can start for free. Add your email to back up your progress from this browser.",
     input: () => ({
       kind: "text",
       placeholder: "Your name",

@@ -29,6 +29,24 @@ export const REGIONS: Record<string, Region> = {
     defaultDailyBudget: 6,
     budgetRange: { min: 2, max: 30, step: 0.5 },
   },
+  SA: {
+    code: "SA",
+    name: "Saudi Arabia",
+    currency: "SAR",
+    symbol: "SAR ",
+    locale: "en-SA",
+    defaultDailyBudget: 26,
+    budgetRange: { min: 8, max: 120, step: 1 },
+  },
+  JP: {
+    code: "JP",
+    name: "Japan",
+    currency: "JPY",
+    symbol: "¥",
+    locale: "ja-JP",
+    defaultDailyBudget: 1450,
+    budgetRange: { min: 400, max: 6000, step: 50 },
+  },
 };
 
 export const DEFAULT_REGION = "PK";
@@ -38,7 +56,7 @@ export function regionOf(code: string | undefined): Region {
 }
 
 export function formatMoney(amount: number, region: Region): string {
-  const decimals = region.currency === "PKR" ? 0 : 2;
+  const decimals = ["PKR", "JPY"].includes(region.currency) ? 0 : 2;
   return `${region.symbol}${amount.toFixed(decimals)}`;
 }
 
@@ -50,6 +68,8 @@ export function guessRegion(input: {
   const zone = input.timeZone ?? "";
   if (zone.includes("Karachi") || zone.includes("Islamabad")) return "PK";
   if (zone.includes("London") || zone.includes("Belfast")) return "GB";
+  if (zone === "Asia/Riyadh") return "SA";
+  if (zone === "Asia/Tokyo") return "JP";
   const locale = (input.locale ?? "").toUpperCase();
   for (const code of Object.keys(REGIONS)) {
     if (locale.endsWith(`-${code}`)) return code;

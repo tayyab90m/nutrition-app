@@ -15,6 +15,7 @@ const REDACT_PATHS = [
   "req.body.password",
   "req.body.email",
   "req.body.refreshToken",
+  "req.body.token",
   "password",
   "email",
   "refreshToken",

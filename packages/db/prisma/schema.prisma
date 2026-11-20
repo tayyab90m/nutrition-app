@@ -94,6 +94,7 @@ model User {
 
   credential      Credential?
   accountState    AccountState?
+  emailRecovery   EmailRecoveryLink?
   sessions        Session[]
   profile         Profile?
   targets         Target[]
@@ -416,4 +417,17 @@ model AccountState {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("account_states")
+}
+
+model EmailRecoveryLink {
+  userId      String    @id @db.Uuid
+  tokenHash   String    @unique
+  email       String
+  expiresAt   DateTime
+  requestedAt DateTime
+  consumedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_recovery_links")
 }

@@ -3,6 +3,7 @@ import type { AccountState } from "./store";
 export interface AccountUser {
   id: string;
   email: string | null;
+  emailVerified: boolean;
   kind: "guest" | "registered";
 }
 
@@ -64,6 +65,14 @@ export function restoreSession() {
 
 export async function enrollEmail(email: string) {
   return (await request<{ user: AccountUser }>("/auth/email", "POST", { email })).user;
+}
+
+export function requestRecoveryEmail(email: string) {
+  return request<{ ok: true }>("/auth/recovery/request", "POST", { email });
+}
+
+export async function verifyRecoveryLink(token: string) {
+  return (await request<{ user: AccountUser }>("/auth/recovery/verify", "POST", { token })).user;
 }
 
 export async function syncRequest<T>(path: string, method?: string, body?: unknown) {

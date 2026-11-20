@@ -3,10 +3,9 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import {
   countryOf,
-  CUISINE_LABELS,
   hasOwnCuisine,
   searchCountries,
-  servedCuisineFor,
+  poolRegionFor,
 } from "@nutrifree/data";
 import type { AnswerValue, StepInput } from "@/lib/onboarding";
 import { Button, Chip } from "./ui";
@@ -213,7 +212,7 @@ function CountryControl({
                   have not written. */}
               {hasOwnCuisine(country.code) ? null : (
                 <span className="shrink-0 text-xs font-normal text-ink-faint">
-                  {CUISINE_LABELS[servedCuisineFor(country.code)]} meals
+                  Menu from {countryOf(poolRegionFor(country.code)).name}
                 </span>
               )}
             </button>

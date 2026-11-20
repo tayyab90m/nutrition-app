@@ -200,7 +200,7 @@ export function buildFoodsService(fastify: FastifyInstance) {
 
   /**
    * The recipe pool, searched in memory. It comes from `@nutrifree/data`, the
-   * same 51 dishes the solver plans from and the client already holds — so a
+   * same catalog the solver plans from and the client already holds — so a
    * meal the planner served can be found and logged, which it could not be
    * before.
    */

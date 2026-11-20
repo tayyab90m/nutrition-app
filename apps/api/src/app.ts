@@ -17,6 +17,7 @@ import logsRoutes from "./modules/logs/logs.route";
 import foodsRoutes from "./modules/foods/foods.route";
 import weighInsRoutes from "./modules/weighins/weighins.route";
 import privacyRoutes from "./modules/privacy/privacy.route";
+import syncRoutes from "./modules/sync/sync.route";
 
 const API_PREFIX = "/v1";
 
@@ -58,6 +59,7 @@ export async function buildApp(
   await app.register(foodsRoutes, { prefix: `${API_PREFIX}/foods` });
   await app.register(weighInsRoutes, { prefix: `${API_PREFIX}/weigh-ins` });
   await app.register(privacyRoutes, { prefix: `${API_PREFIX}/privacy` });
+  await app.register(syncRoutes, { prefix: `${API_PREFIX}/sync` });
 
   return app;
 }

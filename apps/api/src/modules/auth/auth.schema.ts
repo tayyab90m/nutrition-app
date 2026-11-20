@@ -29,6 +29,7 @@ export const loginBodySchema = z.object({
 export type LoginBody = z.infer<typeof loginBodySchema>;
 
 export const guestBodySchema = z.object({
+  email: z.string().trim().email().max(254).optional(),
   region: z.string().length(2).optional(),
   locale: z.string().min(2).max(10).optional(),
   tokenDelivery,

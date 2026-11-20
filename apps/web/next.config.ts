@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
   },
   // The engine and data packages ship as TypeScript source.
   transpilePackages: ["@nutrifree/engine", "@nutrifree/data"],
+  async rewrites() {
+    const api = process.env.NUTRIFREE_API_ORIGIN ??
+      (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "https://nutrifree-api.onrender.com");
+    return [{ source: "/api/nutrifree/:path*", destination: `${api.replace(/\/$/, "")}/v1/:path*` }];
+  },
   async headers() {
     return [
       {

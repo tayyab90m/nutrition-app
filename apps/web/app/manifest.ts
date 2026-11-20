@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "NutriFree Nutrition Coach",
     short_name: "NutriFree",
     description:
-      "Your calories and macros worked out properly, and three meals a day chosen for your body and your goal.",
+      "Your calories and macros worked out properly, and a full day of meals and a snack chosen for your body and your goal.",
     start_url: "/",
     scope: "/",
     display: "standalone",

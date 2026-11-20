@@ -30,13 +30,20 @@ export function buildAuthService(fastify: FastifyInstance) {
    * credential to add.
    */
   async function createGuest(body: GuestBody, request: FastifyRequest) {
+    const email = body.email?.toLowerCase();
     const user = await prisma.user.create({
       data: {
         kind: "guest",
+        ...(email ? { email } : {}),
         ...(body.region ? { region: body.region } : {}),
         ...(body.locale ? { locale: body.locale } : {}),
       },
       select: PUBLIC_USER_SELECT,
+    }).catch((error: unknown) => {
+      if (email && typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        throw new ConflictError("This email is already in use. Continue on the original browser or use another email.");
+      }
+      throw error;
     });
     const tokens = await sessions.start(user, request);
     return { user: toPublicUser(user), tokens };
@@ -91,7 +98,7 @@ export function buildAuthService(fastify: FastifyInstance) {
     }
 
     const taken = await prisma.user.findUnique({ where: { email } });
-    if (taken) {
+    if (taken && taken.id !== userId) {
       throw new ConflictError("An account with this email already exists");
     }
 

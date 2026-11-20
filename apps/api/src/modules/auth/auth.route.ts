@@ -58,9 +58,15 @@ export default async function authRoutes(fastify: FastifyInstance) {
   });
 
   fastify.post("/guest", async (request, reply) => {
-    const body = guestBodySchema.parse(request.body ?? {});
+    const body = guestBodySchema.omit({ email: true }).parse(request.body ?? {});
     const result = await auth.createGuest(body, request);
     return deliver(reply, result, body.tokenDelivery, 201);
+  });
+
+  fastify.post("/email", strict, async (request, reply) => {
+    const body = guestBodySchema.required({ email: true }).parse(request.body);
+    const result = await auth.createGuest(body, request);
+    return deliver(reply, result, "cookie", 201);
   });
 
   fastify.post("/register", strict, async (request, reply) => {

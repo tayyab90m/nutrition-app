@@ -66,17 +66,17 @@ describe("searchCountries", () => {
 describe("cuisine mapping", () => {
   it("knows which countries have dishes of their own", () => {
     expect(hasOwnCuisine("PK")).toBe(true);
-    expect(hasOwnCuisine("IN")).toBe(true);
+    expect(hasOwnCuisine("IN")).toBe(false);
     expect(hasOwnCuisine("GB")).toBe(true);
-    // No Emirati or Japanese pool yet — and we must not pretend otherwise.
     expect(hasOwnCuisine("AE")).toBe(false);
-    expect(hasOwnCuisine("JP")).toBe(false);
+    expect(hasOwnCuisine("SA")).toBe(true);
+    expect(hasOwnCuisine("JP")).toBe(true);
   });
 
   it("serves a cuisine we actually have, whatever the country", () => {
     for (const country of COUNTRIES) {
       const served = servedCuisineFor(country.code);
-      expect(["south-asia", "europe"], country.name).toContain(served);
+      expect(["south-asia", "europe", "middle-east", "east-asia"], country.name).toContain(served);
     }
   });
 
@@ -88,9 +88,12 @@ describe("cuisine mapping", () => {
     }
   });
 
-  it("sends rice-and-spice countries south, and western ones to Europe", () => {
+  it("uses dedicated menus and labels fallback catalogs", () => {
     expect(cuisineFor("AE")).toBe("middle-east");
-    expect(recipesForCountry("AE")[0]?.region).toBe("PK");
+    expect(poolRegionFor("AE")).toBe("SA");
+    expect(recipesForCountry("SA").map((r) => r.id)).toContain("sa-chicken-kabsa");
+    expect(recipesForCountry("JP").map((r) => r.id)).toContain("jp-oyakodon");
+    expect(recipesForCountry("PK").map((r) => r.id)).not.toContain("sa-chicken-kabsa");
     expect(recipesForCountry("AU")[0]?.region).toBe("GB");
     expect(recipesForCountry("US")[0]?.region).toBe("GB");
   });

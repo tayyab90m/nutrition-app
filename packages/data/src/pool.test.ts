@@ -73,6 +73,17 @@ describe("recipe pool integrity", () => {
     }
   });
 
+  it("limits juice to one small glass even at the largest snack portion", () => {
+    const juiceRecipes = ALL_RECIPES.filter((recipe) => recipe.name.includes("juice"));
+    expect(new Set(juiceRecipes.map((recipe) => recipe.region))).toEqual(new Set(REGION_CODES));
+    for (const recipe of juiceRecipes) {
+      const juice = recipe.ingredients.find((ingredient) => ingredient.name.endsWith("juice"));
+      expect(juice, recipe.id).toBeDefined();
+      expect(recipe.slots).toEqual(["snack"]);
+      expect((juice?.grams ?? 0) * recipe.maxServings, recipe.id).toBeLessThanOrEqual(150);
+    }
+  });
+
   it("covers every slot in every tier of every region", () => {
     for (const code of REGION_CODES) {
       const pool = recipesForRegion(code);
@@ -252,8 +263,6 @@ describe("the real pool solves real targets", () => {
 });
 
 describe("three meals a day, no price tier", () => {
-  // How the app recommends food now: breakfast, lunch and dinner chosen for the
-  // body and the goal, with no budget dimension at all.
   for (const code of REGION_CODES) {
     for (const goal of GOALS) {
       it(`${code}: hits calories over three meals on a ${goal} plan`, () => {
@@ -367,6 +376,7 @@ describe("no one is left without a plan", () => {
     ["nut allergy", { allergies: ["nuts"] }],
     ["gluten and dairy", { allergies: ["gluten", "dairy"] }],
     ["vegan and gluten", { vegan: true, allergies: ["gluten"] }],
+    ["vegan and soy", { vegan: true, allergies: ["soy"] }],
   ];
 
   for (const [label, dietary] of diets) {
@@ -376,11 +386,10 @@ describe("no one is left without a plan", () => {
           pool: recipesForCountry(country.code),
           targets,
           region: poolRegionFor(country.code),
-          slots: THREE_MEAL_SHARE,
           dietary,
           seed: country.code,
         });
-        expect(day.meals.length, `${country.name} on ${label}`).toBe(3);
+        expect(day.meals.length, `${country.name} on ${label}`).toBe(4);
       }
     });
   }

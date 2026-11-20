@@ -1,7 +1,7 @@
 "use client";
 
 import { DEFAULT_REGION, guessRegion, recipeServingGrams } from "@nutrifree/data";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Goal, MealSlot, PlannedMeal, Tier } from "@nutrifree/engine";
@@ -25,7 +25,7 @@ export interface FoodLogEntry {
   fatG: number;
   carbsG: number;
   source: "search" | "plan" | "manual";
-  plannedMeal?: { slot: MealSlot; recipeId: string };
+  plannedMeal?: { slot: MealSlot; recipeId: string; snapshot?: PlannedMeal };
 }
 
 export interface WeighIn {
@@ -63,20 +63,51 @@ interface NutriState {
   addWeighIn: (weightKg: number) => void;
   excludeRecipe: (recipeId: string) => void;
   /** "Not this one" — rotate the slot on to the next dish. */
-  swapSlot: (slot: string, recipeId: string) => void;
+  swapSlot: (slot: MealSlot, recipeId: string) => void;
   reshuffleDay: () => void;
   setTier: (tier: Tier) => void;
   clearExclusions: () => void;
   setHydrated: () => void;
 }
 
+export function accountStateOf(state: Pick<NutriState,
+  "answers" | "region" | "seed" | "dayNonce" | "tier" | "logs" | "weighIns" | "excludedRecipeIds" | "recentBySlot"
+>) {
+  const { answers, region, seed, dayNonce, tier, logs, weighIns, excludedRecipeIds, recentBySlot } = state;
+  return { answers, region, seed, dayNonce, tier, logs, weighIns, excludedRecipeIds, recentBySlot };
+}
+
+export type AccountState = ReturnType<typeof accountStateOf>;
+
 export function todayIso(date = new Date()): string {
   const offset = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
 }
 
-export function isPlannedMealLogged(logs: FoodLogEntry[], meal: PlannedMeal): boolean {
-  return logs.some(({ plannedMeal }) => plannedMeal?.slot === meal.slot && plannedMeal.recipeId === meal.recipe.id);
+export function useTodayIso(): string {
+  const [date, setDate] = useState(todayIso);
+  useEffect(() => {
+    let timer: number;
+    const refresh = () => {
+      const now = new Date();
+      setDate(todayIso(now));
+      const tomorrow = new Date(now);
+      tomorrow.setHours(24, 0, 0, 0);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refresh, tomorrow.getTime() - now.getTime());
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  return date;
+}
+
+export function isPlannedMealLogged(logs: FoodLogEntry[], meal: Pick<PlannedMeal, "slot">): boolean {
+  return logs.some(({ plannedMeal }) => plannedMeal?.slot === meal.slot);
 }
 
 function newId(): string {
@@ -112,7 +143,7 @@ export const useStore = create<NutriState>()(
           if (
             "budget" in answers &&
             region !== state.region &&
-            pricingRegionOf(region).symbol !== pricingRegionOf(state.region).symbol
+            pricingRegionOf(region).currency !== pricingRegionOf(state.region).currency
           ) {
             answers.budget = null;
           }
@@ -167,7 +198,7 @@ export const useStore = create<NutriState>()(
               fatG: meal.fatG,
               carbsG: meal.carbsG,
               source: "plan",
-              plannedMeal: { slot: meal.slot, recipeId: meal.recipe.id },
+              plannedMeal: { slot: meal.slot, recipeId: meal.recipe.id, snapshot: meal },
             }],
           };
         }),
@@ -195,6 +226,8 @@ export const useStore = create<NutriState>()(
 
       swapSlot: (slot, recipeId) =>
         set((state) => {
+          const date = todayIso();
+          if (isPlannedMealLogged(state.logs.filter((log) => log.date === date), { slot })) return state;
           const seen = state.recentBySlot[slot] ?? [];
           if (seen[seen.length - 1] === recipeId) return state;
           return {
@@ -226,8 +259,16 @@ export const useStore = create<NutriState>()(
     }),
     {
       name: "nutrifree-v1",
-      version: 1,
-      partialize: ({ hydrated: _h, ...rest }) => {
+      version: 2,
+      migrate: (persisted, version) => {
+        const saved = persisted as Partial<NutriState> | undefined;
+        if (version !== 1 || !saved?.region || !saved.answers?.budget) return saved ?? {};
+        const { currency } = pricingRegionOf(saved.region);
+        // These catalogs used PKR before Saudi and Japanese prices were added.
+        if (currency !== "SAR" && currency !== "JPY") return saved;
+        return { ...saved, answers: { ...saved.answers, budget: null } };
+      },
+      partialize: ({ hydrated: _h, ...rest }): Partial<NutriState> => {
         void _h;
         return rest;
       },

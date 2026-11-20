@@ -6,6 +6,21 @@ type PlateItem = readonly [amount: number, unit: string, food?: string, pluralUn
 // These are kitchen measures for one recipe serving. The ingredient weights
 // still determine the recipe quantities, cost and nutrition.
 const PLATED_PORTIONS: Record<string, readonly PlateItem[]> = {
+  "pk-dates-orange": [[25, "g", "pitted dates"], [150, "g", "orange"]],
+  "pk-badam-khubani": [[22, "g", "unsalted almonds"], [25, "g", "dried apricots"]],
+  "pk-kinnow-yogurt": [[100, "mL", "unsweetened kinnow juice"], [190, "g", "plain yogurt"]],
+  "gb-apple-almonds": [[150, "g", "apple"], [22, "g", "unsalted almonds"]],
+  "gb-walnut-raisin": [[20, "g", "unsalted walnuts"], [25, "g", "raisins"]],
+  "gb-orange-yogurt": [[100, "mL", "unsweetened orange juice"], [190, "g", "plain yogurt"]],
+  "sa-dates-orange": [[25, "g", "pitted dates"], [140, "g", "orange"]],
+  "sa-date-almonds": [[25, "g", "pitted dates"], [22, "g", "unsalted almonds"]],
+  "sa-laban-dates": [[200, "g", "plain yogurt"], [28, "g", "pitted dates"]],
+  "sa-orange-yogurt": [[100, "mL", "unsweetened orange juice"], [175, "g", "plain yogurt"]],
+  "jp-edamame-snack": [[150, "g", "steamed edamame"]],
+  "jp-walnut-apricot": [[20, "g", "unsalted walnuts"], [25, "g", "dried apricots"]],
+  "jp-mandarin-yogurt": [[100, "mL", "unsweetened mandarin juice"], [185, "g", "plain yogurt"]],
+  "jp-mandarin-apple": [[130, "g", "mandarin"], [120, "g", "apple"]],
+  "jp-apple-soy": [[120, "g", "apple"], [110, "g", "steamed edamame"]],
   "pk-daal-chawal": [[1, "bowl", "daal"], [1, "bowl", "cooked rice"]],
   "pk-anda-paratha": [[1, "egg paratha"]],
   "pk-chana-chaat": [[1, "bowl", "chana chaat"]],
@@ -92,7 +107,7 @@ export function platedPortions({ recipe, servings }: PlannedMeal): string[] {
 }
 
 export function formatMealIngredient(ingredient: Ingredient, servings: number): string {
-  if (/^(milk|oat milk|oat drink)$/i.test(ingredient.name)) {
+  if (/^(milk|oat milk|oat drink|water)$| juice$/i.test(ingredient.name)) {
     return formatVolume(ingredient.grams * servings);
   }
   return formatIngredientAmount(ingredient, servings);

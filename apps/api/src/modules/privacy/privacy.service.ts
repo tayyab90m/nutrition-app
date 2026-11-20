@@ -31,7 +31,7 @@ export function buildPrivacyService(fastify: FastifyInstance) {
 
   /** Everything we hold about this user, in one JSON document they can keep. */
   async function exportAll(userId: string, request: FastifyRequest) {
-    const [user, profile, targets, plans, logs, weighIns, consents, sessions] =
+    const [user, profile, targets, plans, logs, weighIns, consents, sessions, websiteData] =
       await prisma.$transaction([
         prisma.user.findUniqueOrThrow({
           where: { id: userId },
@@ -71,6 +71,7 @@ export function buildPrivacyService(fastify: FastifyInstance) {
             revokedReason: true,
           },
         }),
+        prisma.accountState.findUnique({ where: { userId }, select: { state: true, updatedAt: true } }),
       ]);
 
     await recordConsent(userId, "data-export", true, request);
@@ -87,6 +88,7 @@ export function buildPrivacyService(fastify: FastifyInstance) {
       weighIns,
       consentLog: consents,
       sessions,
+      websiteData,
     };
   }
 

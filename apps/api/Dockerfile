@@ -33,4 +33,5 @@ USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD node -e "fetch('http://127.0.0.1:4000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["pnpm", "--filter", "@nutrifree/api", "start"]
+# Apply checked-in migrations before the new instance can serve traffic.
+CMD ["sh", "-c", "pnpm --filter @nutrifree/db exec prisma migrate deploy && exec pnpm --filter @nutrifree/api start"]

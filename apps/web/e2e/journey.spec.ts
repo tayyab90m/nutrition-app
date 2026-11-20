@@ -19,8 +19,8 @@ async function fitsViewport(page: Page) {
 test("starts from scan measurements and completes the daily nutrition flow", async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const country = testInfo.project.name === "mobile" ? "United Kingdom" : "Pakistan";
-  const currency = country === "Pakistan" ? /Rs/ : /£/;
+  const country = testInfo.project.name === "mobile" ? "Japan" : "Saudi Arabia";
+  const currency = country === "Japan" ? /¥/ : /SAR/;
   const name = testInfo.project.name === "mobile" ? "LongSyntheticNameForNarrowScreenTesting" : "QA Guest";
 
   await page.goto("/");
@@ -71,6 +71,9 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
       return Math.max(Math.abs(selected.left - indicator.left), Math.abs(selected.right - indicator.right));
     })).toBeLessThanOrEqual(1);
   }
+  await expect(page.getByText(`Menu for ${country} · Estimated grocery costs`)).toBeVisible();
+  await expect(page.locator("#snack")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Water for the day" })).toBeVisible();
   const breakfast = page.locator("#breakfast");
   const recipe = breakfast.getByRole("heading", { level: 2 });
   const before = await recipe.textContent();
@@ -80,6 +83,19 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   await expect(recipe).not.toHaveText(before ?? "");
   await breakfast.getByRole("button", { name: "Log breakfast" }).click();
   await expect(breakfast.getByRole("button", { name: "Breakfast logged" })).toBeDisabled();
+  await expect(breakfast.getByRole("button", { name: "Swap", exact: true })).toBeDisabled();
+  await expect(page.locator("#lunch").getByRole("button", { name: "Swap", exact: true })).toBeEnabled();
+  const loggedName = await recipe.textContent();
+  await page.getByRole("button", { name: "Give me a different day" }).click();
+  await expect(recipe).toHaveText(loggedName ?? "");
+  const elapsed = await page.evaluate(() => Date.now());
+  const nextDay = new Date(elapsed);
+  nextDay.setDate(nextDay.getDate() + 1);
+  await page.clock.setSystemTime(nextDay);
+  await page.reload();
+  await expect(breakfast.getByRole("button", { name: "Swap", exact: true })).toBeEnabled();
+  await page.clock.setSystemTime(elapsed);
+
   await page.reload();
   await expect(tiers.getByRole("button", { name: /Premium/ })).toHaveAttribute("aria-pressed", "true");
   await expect(breakfast.getByRole("button", { name: "Breakfast logged" })).toBeDisabled();
@@ -92,6 +108,21 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   await budget.getByRole("button", { name: "Save", exact: true }).click();
   await expect(budget).toContainText(currency);
   await fitsViewport(page);
+
+  await page.evaluate(() => {
+    const raw = localStorage.getItem("nutrifree-v1");
+    if (!raw) throw new Error("Expected saved onboarding");
+    const persisted = JSON.parse(raw);
+    persisted.version = 1;
+    persisted.state.answers.budget = 600;
+    localStorage.setItem("nutrifree-v1", JSON.stringify(persisted));
+  });
+  await page.reload();
+  await expect(budget.getByRole("button", { name: "Change daily food budget" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem("nutrifree-v1");
+    return raw && JSON.parse(raw).state.answers.budget;
+  })).toBeNull();
 
   await navigation(page).getByRole("link", { name: "Coach" }).click();
   await expect(page.getByRole("heading", { name: "Logged today" })).toBeVisible();

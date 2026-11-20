@@ -1,0 +1,98 @@
+import { buildRecipes } from "./build";
+
+// Seed estimates for home-cooked portions and ingredient costs.
+export const PK_EXTRAS = buildRecipes(
+  { region: "PK", currency: "PKR", cuisine: "Pakistani" },
+  [
+    {
+      id: "pk-masoor-palak",
+      name: "Masoor palak with rice",
+      slots: ["lunch", "dinner"],
+      tier: "economic",
+      kcal: 659, p: 31, f: 11, c: 109, cost: 115,
+      vegan: true,
+      ing: [
+        ["Cooked lentils", 245, "pantry"],
+        ["Cooked basmati rice", 170, "grains"],
+        ["Spinach", 100, "produce"],
+        ["Tomato and onion", 110, "produce"],
+        ["Cooking oil", 8, "pantry"],
+        ["Ground cumin and coriander", 3, "spices"],
+      ],
+      method: ["Soften the vegetables and spices, stir in lentils and spinach, and serve with rice."],
+    },
+    {
+      id: "pk-chana-pulao",
+      name: "Chana pulao",
+      slots: ["lunch", "dinner"],
+      tier: "economic",
+      kcal: 731, p: 26, f: 15, c: 123, cost: 130,
+      vegan: true,
+      ing: [
+        ["Cooked chickpeas", 210, "pantry"],
+        ["Cooked basmati rice", 195, "grains"],
+        ["Tomato and onion", 130, "produce"],
+        ["Cooking oil", 8, "pantry"],
+        ["Ground cumin and coriander", 3, "spices"],
+      ],
+      method: ["Cook the vegetables and spices in oil. Stir through cooked rice and chickpeas and heat through."],
+    },
+    {
+      id: "pk-mutton-pulao",
+      name: "Mutton pulao",
+      slots: ["lunch", "dinner"],
+      tier: "premium",
+      kcal: 765, p: 54, f: 29, c: 72, cost: 335,
+      ing: [
+        ["Cooked lean lamb", 170, "protein"],
+        ["Cooked basmati rice", 220, "grains"],
+        ["Tomato and onion", 130, "produce"],
+        ["Cooking oil", 7, "pantry"],
+        ["Ground cumin and coriander", 4, "spices"],
+      ],
+      method: ["Cook the onions and spices until fragrant. Stir through cooked lamb and rice and heat through."],
+    },
+    {
+      id: "pk-dates-orange",
+      name: "Dates and orange",
+      slots: ["snack"],
+      tier: "economic",
+      kcal: 156, p: 2, f: 0, c: 37, cost: 65,
+      vegan: true,
+      ing: [
+        ["Pitted dates", 25, "pantry"],
+        ["Orange", 150, "produce"],
+      ],
+      method: ["Serve pitted dates and peeled orange segments."],
+    },
+    {
+      id: "pk-badam-khubani",
+      name: "Almonds and dried apricots",
+      slots: ["snack"],
+      tier: "medium",
+      kcal: 203, p: 5, f: 11, c: 21, cost: 120,
+      vegan: true,
+      allergens: ["nuts", "sulfites"],
+      ing: [
+        ["Unsalted almonds", 22, "pantry"],
+        ["Unsweetened dried apricots", 25, "pantry"],
+      ],
+      method: ["Serve a measured portion of almonds and unsweetened dried apricots. Check the package for sulfites."],
+    },
+    {
+      id: "pk-kinnow-yogurt",
+      name: "Kinnow juice and plain yogurt",
+      slots: ["snack"],
+      tier: "premium",
+      kcal: 188, p: 20, f: 4, c: 18, cost: 175,
+      vegetarian: true,
+      allergens: ["dairy"],
+      maxServings: 1.5,
+      ing: [
+        ["Unsweetened mandarin juice", 100, "produce"],
+        ["Plain Greek yogurt", 190, "dairy"],
+      ],
+      method: ["Serve the measured unsweetened kinnow juice with plain yogurt."],
+    },
+  ],
+);

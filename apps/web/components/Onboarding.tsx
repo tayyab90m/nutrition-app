@@ -6,7 +6,7 @@ import { askedSteps, nextStep, STEPS, type AnswerValue } from "@/lib/onboarding"
 import { AccountError } from "@/lib/account-api";
 import { useStore } from "@/lib/store";
 import { StepControl } from "./StepControl";
-import { EmailForm, useEmailSettings } from "./AccountSync";
+import { EmailForm, LoadingScreen, useEmailSettings } from "./AccountSync";
 import { Button, Card } from "./ui";
 
 export function Onboarding() {
@@ -20,9 +20,8 @@ export function Onboarding() {
   const { user, status, restorePlan } = useEmailSettings();
   const [showExistingPlan, setShowExistingPlan] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const [recoverySent, setRecoverySent] = useState(false);
   const [restoreError, setRestoreError] = useState("");
-  const askEmail = current?.step.id === "region" && !user && !answers.emailSetup;
+  const askEmail = asked.length > 0 && !user;
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -34,19 +33,20 @@ export function Onboarding() {
 
   const { step, draft } = current;
   const note = step.note?.(draft);
-  const askedCount = asked.length + (asked.length > 1 || (asked.length === 1 && !askEmail) ? 1 : 0);
+  const askedCount = askEmail ? 1 : asked.length + (asked.length > 0 ? 1 : 0);
   const stepCount = STEPS.length + 1;
 
   const submit = (value: AnswerValue) => answer(step.id, value);
+
+  if (restoring) return <LoadingScreen />;
 
   async function loadExistingPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setRestoring(true);
     setRestoreError("");
-    setRecoverySent(false);
     try {
-      setRecoverySent(await restorePlan(String(data.get("planEmail"))) === "sent");
+      await restorePlan(String(data.get("planEmail")));
     } catch (error) {
       setRestoreError(error instanceof AccountError ? error.message : "Couldn’t load your plan. Please try again.");
     } finally {
@@ -72,9 +72,12 @@ export function Onboarding() {
                     aria-describedby="existing-plan-tip"
                     className="mt-1 block min-h-12 w-full rounded-xl border border-border bg-surface-2 px-3 text-base" />
                 </label>
-                <p id="existing-plan-tip">Enter the email you used to save your plan. On a new device, we’ll email you a one-time link.</p>
+                <p id="existing-plan-tip">Enter the email you used to save your plan in this browser.</p>
                 <Button type="submit" disabled={restoring}>{restoring ? "Loading your plan…" : "Load my plan"}</Button>
-                {recoverySent ? <p role="status">If a plan is linked to that email, you’ll receive a link shortly.</p> : null}
+                <Button variant="ghost" disabled={restoring} onClick={() => {
+                  setShowExistingPlan(false);
+                  setRestoreError("");
+                }}>Start a new plan</Button>
                 {restoreError ? <p role="alert" className="text-danger">{restoreError}</p> : null}
               </form>
             </Card>
@@ -126,7 +129,6 @@ export function Onboarding() {
         <Card className="surface-enter space-y-3">
           <h2 className="font-display text-lg font-semibold">What’s your email?</h2>
           <EmailForm />
-          <Button variant="ghost" onClick={() => answer("emailSetup", "skipped")}>Skip for now</Button>
         </Card>
       ) : (
         <>

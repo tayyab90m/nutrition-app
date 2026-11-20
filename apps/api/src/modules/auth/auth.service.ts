@@ -161,5 +161,22 @@ export function buildAuthService(fastify: FastifyInstance) {
     return toPublicUser(user);
   }
 
-  return { createGuest, register, upgradeGuest, login, me, sessions };
+  async function changeEmail(userId: string, address: string) {
+    const email = address.trim().toLowerCase();
+    const current = await me(userId);
+    if (current.email === email) return current;
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: { email, emailVerifiedAt: null },
+      select: PUBLIC_USER_SELECT,
+    }).catch((error: unknown) => {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        throw new ConflictError("This email is already linked to another plan.");
+      }
+      throw error;
+    });
+    return toPublicUser(user);
+  }
+
+  return { createGuest, register, upgradeGuest, login, me, changeEmail, sessions };
 }

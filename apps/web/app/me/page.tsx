@@ -138,7 +138,7 @@ export default function MePage() {
           Open Food Facts (ODbL).
         </p>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          Everything lives in this browser. Nothing is uploaded.
+          Your profile, meal plans and progress sync to your linked account. Body scan photos stay on this device.
         </p>
         <p className="mt-2 text-xs leading-relaxed text-ink-faint">
           {MEDICAL_DISCLAIMER}

@@ -40,9 +40,6 @@ const envSchema = z
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
 
     COOKIE_DOMAIN: z.string().optional(),
-    RESEND_API_KEY: z.string().min(1).optional(),
-    RECOVERY_FROM_EMAIL: z.string().min(1).optional(),
-    RECOVERY_WEB_ORIGIN: z.string().url().default("https://nutri-free.vercel.app"),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .optional(),

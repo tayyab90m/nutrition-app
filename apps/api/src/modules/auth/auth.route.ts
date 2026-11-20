@@ -11,13 +11,10 @@ import {
   upgradeBodySchema,
   type PublicUser,
 } from "./auth.schema";
-import { z } from "zod";
-import { buildEmailRecovery } from "./email-recovery";
 import type { TokenPair } from "./session.service";
 
 export default async function authRoutes(fastify: FastifyInstance) {
   const auth = buildAuthService(fastify);
-  const recovery = buildEmailRecovery(fastify);
 
   // Signing in and registering are the endpoints worth guessing at, so they
   // get a far tighter per-identity window than the rest of the API.
@@ -72,15 +69,10 @@ export default async function authRoutes(fastify: FastifyInstance) {
     return deliver(reply, result, "cookie", 201);
   });
 
-  fastify.post("/recovery/request", strict, async (request, reply) => {
-    const { email } = z.object({ email: z.string().trim().email().max(254) }).parse(request.body);
-    await recovery.send(email);
-    return reply.header("Cache-Control", "no-store").code(202).send({ ok: true });
-  });
-
-  fastify.post("/recovery/verify", strict, async (request, reply) => {
-    const { token } = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).parse(request.body);
-    return deliver(reply.header("Cache-Control", "no-store"), await recovery.redeem(token, request), "cookie");
+  fastify.patch("/email", { ...strict, preHandler: [fastify.authenticate] }, async (request, reply) => {
+    const { email } = guestBodySchema.required({ email: true }).pick({ email: true }).parse(request.body);
+    const user = await auth.changeEmail(request.auth!.userId, email);
+    return reply.header("Cache-Control", "no-store").send({ user });
   });
 
   fastify.post("/register", strict, async (request, reply) => {

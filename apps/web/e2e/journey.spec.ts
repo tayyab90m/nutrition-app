@@ -17,6 +17,7 @@ async function fitsViewport(page: Page) {
 }
 
 test("starts from scan measurements and completes the daily nutrition flow", async ({ page }, testInfo) => {
+  test.skip(!process.env.NUTRIFREE_TEST_SYNC, "Requires the local API and test database");
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const country = testInfo.project.name === "mobile" ? "Japan" : "Saudi Arabia";
@@ -40,7 +41,9 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByText(/^Question 2 of /)).toBeVisible();
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Skip for now", exact: true })).toHaveCount(0);
+  await page.getByLabel("Email", { exact: true }).fill(`journey-${crypto.randomUUID()}@nutrifree.test`);
+  await page.getByRole("button", { name: "Save email", exact: true }).click();
   const countries = page.getByRole("combobox", { name: "Country" });
   await countries.fill(country);
   await countries.press("ArrowDown");
@@ -62,6 +65,14 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   const dashboard = page.getByRole("heading", { name: new RegExp(name) }).locator("..");
   await expect(dashboard).toHaveCSS("animation-name", "none");
   await expect(page.getByRole("heading", { name: "Nutrition today" })).toBeVisible();
+  const targets = page.getByRole("region", { name: "Your nutrition targets" });
+  await expect(targets.getByRole("group", { name: "Daily macro targets" })).toBeVisible();
+  await expect(targets.getByRole("group", { name: "Nutrition estimates" })).toBeVisible();
+  const heroBox = await dashboard.boundingBox();
+  const targetsBox = await targets.boundingBox();
+  expect(heroBox).not.toBeNull();
+  expect(targetsBox).not.toBeNull();
+  expect(Math.abs((heroBox?.width ?? 0) - (targetsBox?.width ?? 0))).toBeLessThanOrEqual(1);
   await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Today's meals" })).toBeVisible();
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -121,7 +132,11 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   await expect(budget).toContainText(currency);
   await fitsViewport(page);
 
+  await expect(page.getByText("Your meal plan and progress are synced to this email.")).toBeVisible();
   await page.evaluate(() => {
+    const marker = localStorage.getItem("nutrifree-sync");
+    if (!marker) throw new Error("Expected sync metadata");
+    localStorage.setItem("nutrifree-sync", JSON.stringify({ ...JSON.parse(marker), pending: true }));
     const raw = localStorage.getItem("nutrifree-v1");
     if (!raw) throw new Error("Expected saved onboarding");
     const persisted = JSON.parse(raw);

@@ -1,8 +1,6 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { FastifyInstance } from "fastify";
-import { env } from "../src/config/env";
-import { hashToken } from "../src/utils/hash";
 import { buildApp } from "../src/app";
 import { PASSWORD, createGuest, login, registerUser, uniqueEmail } from "./helpers";
 
@@ -49,46 +47,6 @@ describe("auth", () => {
     assert.equal(access.httpOnly, true);
     assert.equal(access.sameSite, "Lax");
     assert.equal(access.path, "/");
-  });
-
-  it("recovers the same account on a new device using an expiring, single-use link", async (test) => {
-    const email = uniqueEmail("recovery");
-    const previous = { RESEND_API_KEY: env.RESEND_API_KEY, RECOVERY_FROM_EMAIL: env.RECOVERY_FROM_EMAIL };
-    Object.assign(env, { RESEND_API_KEY: "fake-test-key", RECOVERY_FROM_EMAIL: "plans@nutrifree.test" });
-    test.after(() => { Object.assign(env, previous); });
-
-    let token: string | null = null;
-    const mail = test.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
-      assert.equal(url, "https://api.resend.com/emails");
-      const body = JSON.parse(String(init.body));
-      assert.deepEqual(body.to, [email]);
-      token = new URL(body.text.split("\n").find((line: string) => line.startsWith("http"))!).hash.split("=")[1] ?? null;
-      return new Response("{}", { status: 200 });
-    });
-    const enrolled = await app.inject({ method: "POST", url: "/v1/auth/email", payload: { email } });
-    assert.equal(enrolled.statusCode, 201);
-    const userId = enrolled.json().user.id;
-    const request = (address: string) => app.inject({ method: "POST", url: "/v1/auth/recovery/request", payload: { email: address } });
-    const verify = (value: string | null) => app.inject({ method: "POST", url: "/v1/auth/recovery/verify", payload: { token: value } });
-
-    assert.equal((await request(email.toUpperCase())).statusCode, 202);
-    assert.equal((await request(email)).statusCode, 202);
-    assert.equal((await request(uniqueEmail("unknown"))).statusCode, 202);
-    assert.equal(mail.mock.callCount(), 1);
-    assert.ok(token);
-    const record = await app.prisma.emailRecoveryLink.findUniqueOrThrow({ where: { userId } });
-    assert.equal(record.tokenHash, hashToken(token));
-    await app.prisma.emailRecoveryLink.update({ where: { userId }, data: { expiresAt: new Date(0), requestedAt: new Date(0) } });
-    assert.equal((await verify(token)).statusCode, 401);
-    assert.equal((await request(email)).statusCode, 202);
-
-    const [first, second] = await Promise.all([verify(token), verify(token)]);
-    const recovered = first.statusCode === 200 ? first : second;
-    assert.deepEqual([first.statusCode, second.statusCode].sort(), [200, 401]);
-    assert.equal(recovered.json().user.id, userId);
-    assert.equal(recovered.json().user.emailVerified, true);
-    assert.ok(recovered.cookies.some((cookie) => cookie.name === "nf_at" && cookie.httpOnly));
-    assert.equal(await app.prisma.session.count({ where: { userId, revokedAt: null } }), 1);
   });
 
   it("registers, rejects a duplicate email, and logs in", async () => {

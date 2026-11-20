@@ -67,12 +67,8 @@ export async function enrollEmail(email: string) {
   return (await request<{ user: AccountUser }>("/auth/email", "POST", { email })).user;
 }
 
-export function requestRecoveryEmail(email: string) {
-  return request<{ ok: true }>("/auth/recovery/request", "POST", { email });
-}
-
-export async function verifyRecoveryLink(token: string) {
-  return (await request<{ user: AccountUser }>("/auth/recovery/verify", "POST", { token })).user;
+export async function updateLinkedEmail(email: string) {
+  return (await syncRequest<{ user: AccountUser }>("/auth/email", "PATCH", { email })).user;
 }
 
 export async function syncRequest<T>(path: string, method?: string, body?: unknown) {

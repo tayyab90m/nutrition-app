@@ -346,41 +346,39 @@ export function Today() {
         </Card>
       ) : null}
 
-      <div className="space-y-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
+      <div className={`grid items-start gap-5 ${logs.length > 0 ? "lg:grid-cols-2" : ""}`}>
         <LogFood />
 
-        <div className="space-y-5">
-          {logs.length > 0 ? (
-            <Card>
-              <SectionTitle>Logged today</SectionTitle>
-              <ul className="divide-y divide-border">
-                {logs.map((log) => (
-                  <li key={log.id} className="flex items-center gap-3 py-3">
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium [overflow-wrap:anywhere]">
-                        {log.label}
-                      </span>
-                      <span className="tnum block text-xs text-ink-faint">
-                        {log.source === "plan" ? "Planned meal" : `${log.grams} g`} · {log.kcal} kcal · {log.proteinG} g protein
-                      </span>
+        {logs.length > 0 ? (
+          <Card>
+            <SectionTitle>Logged today</SectionTitle>
+            <ul className="divide-y divide-border">
+              {logs.map((log) => (
+                <li key={log.id} className="flex items-center gap-3 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium [overflow-wrap:anywhere]">
+                      {log.label}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => removeLog(log.id)}
-                      aria-label={`Remove ${log.label}`}
-                      className="rounded-lg px-2 py-1 text-sm text-ink-faint transition hover:text-danger"
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
-
-          <NumbersCard derived={derived} />
-        </div>
+                    <span className="tnum block text-xs text-ink-faint">
+                      {log.source === "plan" ? "Planned meal" : `${log.grams} g`} · {log.kcal} kcal · {log.proteinG} g protein
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeLog(log.id)}
+                    aria-label={`Remove ${log.label}`}
+                    className="rounded-lg px-2 py-1 text-sm text-ink-faint transition hover:text-danger"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
       </div>
+
+      <NumbersCard derived={derived} />
     </div>
   );
 }

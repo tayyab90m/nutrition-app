@@ -82,7 +82,7 @@ export function Meals() {
 
   return (
     <div className="space-y-5">
-      <header>
+      <header className="dashboard-hero surface-enter rounded-[1.75rem] border border-border p-5 shadow-card sm:p-7">
         <Eyebrow>{todayLabel()}</Eyebrow>
         <h1 className="font-display mt-1.5 text-3xl font-semibold">
           Your full-day meal plan
@@ -102,7 +102,7 @@ export function Meals() {
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-1">
           <span
-            className="block h-full w-1/3 rounded-xl bg-brand shadow-sm motion-safe:transition-transform motion-safe:duration-200"
+            className="block h-full w-1/3 rounded-xl bg-brand shadow-sm motion-safe:transition-transform motion-safe:duration-300 motion-indicator"
             style={{ transform: `translateX(${Math.max(0, selectedTier ? TIERS.indexOf(selectedTier) : 0) * 100}%)` }}
           />
         </div>
@@ -211,7 +211,7 @@ function MealCard({
   const panelId = `recipe-${meal.slot}`;
 
   return (
-    <Card className="rise flex h-full flex-col gap-4">
+    <Card className={`flex h-full flex-col gap-4 ${logged ? "border-brand-border" : ""}`}>
       <div>
         <div className="flex items-center justify-between gap-3">
           <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand">
@@ -221,7 +221,7 @@ function MealCard({
             {moneyOf(meal.cost, meal.recipe.region)}
           </span>
         </div>
-        <h2 className="font-display mt-3 text-lg font-medium leading-snug">
+        <h2 key={meal.recipe.id} className="surface-enter font-display mt-3 text-xl font-semibold leading-snug [overflow-wrap:anywhere]">
           {meal.recipe.name}
         </h2>
         <p className="tnum mt-1.5 text-sm text-ink-soft">
@@ -234,7 +234,7 @@ function MealCard({
         <h3 className="text-sm font-semibold text-ink">How much to eat</h3>
         <ul className="tnum mt-1.5 space-y-1 text-sm text-ink-soft">
           {platedPortions(meal).map((portion) => (
-            <li key={portion}>{portion}</li>
+            <li key={portion} className="flex items-baseline gap-2 before:size-1.5 before:shrink-0 before:rounded-full before:bg-brand/65">{portion}</li>
           ))}
         </ul>
         <p className="mt-2 text-xs text-ink-faint">Approximate plated amounts</p>
@@ -272,7 +272,7 @@ function MealCard({
       </div>
 
       {open ? (
-        <div id={panelId} className="border-t border-border pt-3">
+        <div id={panelId} className="surface-enter border-t border-border pt-3">
           <ul className="space-y-1.5 text-sm text-ink-soft">
             {meal.recipe.ingredients.map((ingredient) => (
               <li key={ingredient.name} className="flex justify-between gap-3">

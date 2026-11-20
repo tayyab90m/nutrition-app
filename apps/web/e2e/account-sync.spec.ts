@@ -5,9 +5,9 @@ test.skip(!process.env.NUTRIFREE_TEST_SYNC, "Requires the local API and test dat
 test("syncs progress with email only and keeps it private to the original browser", async ({ page, browser, baseURL }) => {
   const email = `sync-${crypto.randomUUID()}@nutrifree.test`;
   await page.goto("/");
-  await expect(page.getByText("Your email links your meal plans and progress", { exact: false })).toBeVisible();
   await page.getByRole("textbox", { name: "Your name" }).fill("Sync Test");
   await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText("Your email links your meal plans and progress", { exact: false })).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Save email", exact: true }).click();
   await expect(page.getByText("Synced to your account.")).toBeVisible();
@@ -40,7 +40,7 @@ test("syncs progress with email only and keeps it private to the original browse
   const second = await browser.newContext({ baseURL });
   try {
     const other = await second.newPage();
-    await other.goto("/");
+    await other.goto("/me");
     await other.getByLabel("Email", { exact: true }).fill(email);
     await other.getByRole("button", { name: "Save email", exact: true }).click();
     await expect(other.getByRole("alert").filter({ hasText: "This email is already in use" })).toContainText("This email is already in use");

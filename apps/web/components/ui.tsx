@@ -68,7 +68,7 @@ function buttonClass({
     danger: "bg-danger-soft text-danger border border-danger-border",
   }[variant];
 
-  return `inline-flex min-h-12 items-center justify-center rounded-2xl px-5 text-center text-[0.9375rem] font-semibold transition ${styles} ${full ? "w-full" : ""} ${className}`;
+  return `inline-flex min-h-12 items-center justify-center rounded-2xl px-5 text-center text-[0.9375rem] font-semibold transition-[background-color,border-color,color,filter,transform] motion-safe:enabled:active:scale-[0.98] disabled:cursor-not-allowed ${styles} ${full ? "w-full" : ""} ${className}`;
 }
 
 export function Button({ variant, full, className, ...rest }: ComponentProps<"button"> & ButtonStyle) {

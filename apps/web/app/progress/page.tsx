@@ -52,9 +52,9 @@ export default function ProgressPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
-        <p className="text-sm text-ink-soft">
+      <header className="dashboard-hero surface-enter rounded-[1.75rem] border border-border p-5 shadow-card sm:p-7">
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Progress</h1>
+        <p className="mt-2 text-sm text-ink-soft">
           Use weekly averages to see how your weight changes over time.
         </p>
       </header>
@@ -88,7 +88,7 @@ export default function ProgressPage() {
           <Button type="submit" disabled={!valid} className="disabled:opacity-50" full>
             {initial === undefined ? "Save today's weight" : "Update today's weight"}
           </Button>
-          {saved ? <p role="status" className="text-sm text-brand">Saved today&apos;s weight.</p> : null}
+          {saved ? <p role="status" className="surface-enter rounded-xl bg-brand-soft px-3 py-2 text-sm font-medium text-brand">Saved today&apos;s weight.</p> : null}
         </form>
       </Card>
 

@@ -38,6 +38,9 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
 
   await page.getByRole("textbox", { name: "Your name" }).fill(name);
   await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText(/^Question 2 of /)).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
   const countries = page.getByRole("combobox", { name: "Country" });
   await countries.fill(country);
   await countries.press("ArrowDown");
@@ -54,6 +57,14 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   await page.getByRole("button", { name: "None of these", exact: true }).click();
   await expect(page.getByRole("heading", { name: new RegExp(name) })).toBeVisible();
   await fitsViewport(page);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const dashboard = page.getByRole("heading", { name: new RegExp(name) }).locator("..");
+  await expect(dashboard).toHaveCSS("animation-name", "none");
+  await expect(page.getByRole("heading", { name: "Nutrition today" })).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Today's meals" })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   await page.getByRole("link", { name: "See breakfast" }).click();
   await expect(page).toHaveURL(/\/meals#breakfast$/);
@@ -103,6 +114,7 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
 
   await page.getByRole("link", { name: "Set a daily food budget" }).click();
   await expect(page).toHaveURL(/\/me#food-budget$/);
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   const budget = page.locator("#food-budget");
   await budget.getByRole("button", { name: "Change daily food budget" }).click();
   await budget.getByRole("button", { name: "Save", exact: true }).click();
@@ -225,4 +237,21 @@ test("opens the coach and meal planner offline after one online visit", async ({
   await expect(page.getByText("No meals yet")).toBeVisible();
   await page.reload();
   await expect(page.getByText("No meals yet")).toBeVisible();
+});
+
+
+test("shows a loading fallback until the browser session check finishes", async ({ page }) => {
+  let respond!: () => void;
+  const waiting = new Promise<void>((resolve) => { respond = resolve; });
+  await page.route("**/api/nutrifree/auth/me", async (route) => {
+    await waiting;
+    await route.fulfill({ json: { user: { id: "guest", kind: "guest", email: null } } });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("status", { name: "Loading your NutriFree data" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toHaveCount(0);
+  respond();
+  await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toBeVisible();
+  await page.getByRole("button", { name: "I already have a plan" }).click();
+  await expect(page.getByText("Open NutriFree in the browser where you saved your plan.", { exact: false })).toBeVisible();
 });

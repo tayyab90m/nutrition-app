@@ -95,7 +95,7 @@ describe("Meals planner", () => {
       });
       const card = renderToStaticMarkup(createElement(Meals));
       expect(card).toContain("How much to eat");
-      for (const portion of portions) expect(card).toContain(`<li>${portion}</li>`);
+      for (const portion of portions) expect(card).toContain(`>${portion}</li>`);
       expect(card).not.toContain("Atta (wholemeal flour)");
       expect(card).not.toContain("Rice (dry)");
       expect(card).toContain("How to make it");

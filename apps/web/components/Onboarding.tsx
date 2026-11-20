@@ -1,11 +1,12 @@
 "use client";
 
 import { AppLink } from "@/components/AppLink";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { askedSteps, nextStep, STEPS, type AnswerValue } from "@/lib/onboarding";
 import { useStore } from "@/lib/store";
 import { StepControl } from "./StepControl";
-import { Button } from "./ui";
+import { EmailForm, useEmailSettings } from "./AccountSync";
+import { Button, Card } from "./ui";
 
 export function Onboarding() {
   const answers = useStore((s) => s.answers);
@@ -15,26 +16,47 @@ export function Onboarding() {
 
   const asked = askedSteps(answers, region);
   const current = nextStep(answers, region);
+  const { user, status } = useEmailSettings();
+  const [showExistingPlan, setShowExistingPlan] = useState(false);
+  const askEmail = current?.step.id === "region" && !user && !answers.emailSetup;
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [asked.length]);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    endRef.current?.scrollIntoView({ block: "end", behavior: reduced ? "auto" : "smooth" });
+  }, [asked.length, askEmail]);
 
   if (!current) return null;
 
   const { step, draft } = current;
   const note = step.note?.(draft);
-  const askedCount = asked.length;
+  const askedCount = asked.length + (asked.length > 1 || (asked.length === 1 && !askEmail) ? 1 : 0);
+  const stepCount = STEPS.length + 1;
 
   const submit = (value: AnswerValue) => answer(step.id, value);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="font-display text-2xl font-semibold tracking-tight">Set up your meal plan</h1>
+      {asked.length === 0 && !user ? (
+        <div>
+          <Button variant="secondary" onClick={() => setShowExistingPlan((visible) => !visible)}
+            aria-expanded={showExistingPlan} aria-controls="existing-plan">
+            I already have a plan
+          </Button>
+          {showExistingPlan ? (
+            <Card id="existing-plan" className="mt-2 text-sm text-ink-soft">
+              Open NutriFree in the browser where you saved your plan. That browser can load it automatically.
+            </Card>
+          ) : null}
+        </div>
+      ) : null}
+      {user && (status === "saved" || status === "saving") ? (
+        <p role="status" className="text-sm text-brand">{status === "saved" ? "Synced to your account." : "Syncing your data…"}</p>
+      ) : null}
       <header className="flex items-center justify-between">
         <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
-          Question {askedCount + 1} of {STEPS.length}
+          Question {askedCount + 1} of {stepCount}
         </p>
         {askedCount > 0 ? (
           <button
@@ -51,13 +73,13 @@ export function Onboarding() {
         className="h-1 overflow-hidden rounded-full bg-surface-2"
         role="progressbar"
         aria-valuemin={0}
-        aria-valuemax={STEPS.length}
+        aria-valuemax={stepCount}
         aria-valuenow={askedCount}
         aria-label="Onboarding progress"
       >
         <div
           className="h-full rounded-full bg-brand transition-all"
-          style={{ width: `${(askedCount / STEPS.length) * 100}%` }}
+          style={{ width: `${(askedCount / stepCount) * 100}%` }}
         />
       </div>
 
@@ -70,28 +92,38 @@ export function Onboarding() {
         ))}
       </ol>
 
-      <div className="rise space-y-2">
-        <CoachBubble>{step.prompt(draft)}</CoachBubble>
-        {note ? (
-          <p className="px-1 text-sm leading-relaxed text-ink-soft">{note}</p>
-        ) : null}
-      </div>
-
-      <div className="pt-1">
-        <StepControl
-          key={step.id}
-          input={step.input(draft)}
-          initial={answers[step.id] ?? undefined}
-          onSubmit={submit}
-        />
-        {step.skipLabel ? (
-          <div className="mt-2 text-center">
-            <Button variant="ghost" onClick={() => submit(null)}>
-              {step.skipLabel}
-            </Button>
+      {askEmail ? (
+        <Card className="surface-enter space-y-3">
+          <h2 className="font-display text-lg font-semibold">What’s your email?</h2>
+          <EmailForm />
+          <Button variant="ghost" onClick={() => answer("emailSetup", "skipped")}>Skip for now</Button>
+        </Card>
+      ) : (
+        <>
+          <div className="rise space-y-2">
+            <CoachBubble>{step.prompt(draft)}</CoachBubble>
+            {note ? (
+              <p className="px-1 text-sm leading-relaxed text-ink-soft">{note}</p>
+            ) : null}
           </div>
-        ) : null}
-      </div>
+
+          <div className="pt-1">
+            <StepControl
+              key={step.id}
+              input={step.input(draft)}
+              initial={answers[step.id] ?? undefined}
+              onSubmit={submit}
+            />
+            {step.skipLabel ? (
+              <div className="mt-2 text-center">
+                <Button variant="ghost" onClick={() => submit(null)}>
+                  {step.skipLabel}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        </>
+      )}
 
       {answers.height == null || answers.weight == null ? (
         <AppLink

@@ -81,6 +81,32 @@ describe("profile, targets, plans, logs, foods, weigh-ins", () => {
     const restore = await app.inject({ method: "GET", url: "/v1/sync", headers: user.headers });
     assert.equal(restore.headers["cache-control"], "private, no-store");
     assert.deepEqual(restore.json().state, state);
+
+    const owner = await app.prisma.user.findUniqueOrThrow({ where: { id: user.userId } });
+    assert.ok(owner.email);
+    const lookup = (email: string, headers = user.headers) => app.inject({
+      method: "POST", url: "/v1/sync/open", headers, payload: { email },
+    });
+    const opened = await lookup(owner.email.toUpperCase());
+    assert.equal(opened.statusCode, 200);
+    assert.deepEqual(opened.json().state, state);
+    assert.equal((await lookup(owner.email, other.headers)).statusCode, 404);
+    assert.equal((await lookup(owner.email, {})).statusCode, 401);
+
+    const assertEmailChange = async (email: string, headers = user.headers) =>
+      app.inject({ method: "PATCH", url: "/v1/auth/email", headers, payload: { email } });
+    const otherEmail = (await app.prisma.user.findUniqueOrThrow({ where: { id: other.userId } })).email;
+    assert.ok(otherEmail);
+    assert.equal((await assertEmailChange(otherEmail)).statusCode, 409);
+    const nextEmail = uniqueEmail("updated");
+    assert.equal((await assertEmailChange(nextEmail, {})).statusCode, 401);
+    const updated = await assertEmailChange(nextEmail.toUpperCase());
+    assert.equal(updated.statusCode, 200, updated.body);
+    assert.equal(updated.json().user.id, user.userId);
+    assert.equal(updated.json().user.email, nextEmail);
+    assert.equal((await lookup(owner.email)).statusCode, 404);
+    assert.deepEqual((await lookup(nextEmail)).json().state, state);
+
   });
 
   it("says there is no profile yet rather than inventing one", async () => {

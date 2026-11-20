@@ -1,6 +1,6 @@
 # NutriFree architecture and project instructions
 
-NutriFree is a free, installable nutrition coach. The core flow works offline and without an account. Keep marginal cost per user near zero and keep the coach free of ads and trackers. Analytics, if introduced, use self-hosted PostHog.
+NutriFree is a free, installable nutrition coach. New onboarding requires linking an email to a browser session. An existing browser can use its cached plan offline. Keep marginal cost per user near zero and keep the coach free of ads and trackers. Analytics, if introduced, use self-hosted PostHog.
 
 Read this file before non-trivial changes. Update it when changing the architecture or product scope. See the [frontend guide](apps/web/README.md) and the [backend guide](apps/api/README.md) for setup, app flow and deployment.
 
@@ -8,7 +8,7 @@ Read this file before non-trivial changes. Update it when changing the architect
 
 - The pnpm and Turborepo workspace uses strict TypeScript. Use extensionless relative imports because workspace packages ship as TypeScript source.
 - `apps/web` uses Next.js 15 App Router, React 19, Tailwind, Zustand and Serwist. Scripted onboarding, planning and logging run in the browser. Zustand selectors must return stable references. Select stored values and derive arrays or objects separately.
-- `apps/api` uses Fastify 5. The REST API provides identity, persistence and account sync. Guests can upgrade in place, email recovery grants access on a new device, and retryable writes use idempotency keys.
+- `apps/api` uses Fastify 5. The REST API provides identity, persistence and account sync. Guests can upgrade in place, and retryable writes use idempotency keys.
 - `packages/engine` owns nutrition formulas and meal solving. The browser and API share this deterministic package. Keep it free of I/O, framework imports and `any`. Cover every formula with hand-computed Vitest expectations. The API parity tests verify that its outputs match the engine.
 - `packages/data` provides regional recipes, prices and seed foods. It can import engine types. The engine remains independent and receives recipe pools as inputs.
 - `packages/db` owns the Prisma schema and migrations for PostgreSQL 16 with `pg_trgm` search. Core data includes users, device sessions, profiles, target history, plans and meals, food logs, weigh-ins, and consent records. Redis can share rate limits across API instances.

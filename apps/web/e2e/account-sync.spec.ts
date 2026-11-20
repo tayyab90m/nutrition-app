@@ -1,16 +1,23 @@
-import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 test.skip(!process.env.NUTRIFREE_TEST_SYNC, "Requires the local API and test database");
 
-test("syncs progress and requires proof of email ownership on a new device", async ({ page, browser, baseURL }) => {
+test("syncs progress and opens saved plans only for the matching browser session", async ({ page, browser, baseURL }) => {
   const email = `sync-${crypto.randomUUID()}@nutrifree.test`;
   await page.goto("/");
   await page.getByRole("textbox", { name: "Your name" }).fill("Sync Test");
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(page.getByText("Use your email to recover your meal plan and progress", { exact: false })).toBeVisible();
+  await expect(page.getByText("Attach your email to back up your meal plan and progress", { exact: false })).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill(email);
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/nutrifree/auth/email", async (route) => {
+    await waiting;
+    await route.continue();
+  }, { times: 1 });
   await page.getByRole("button", { name: "Save email", exact: true }).click();
+  await expect(page.getByRole("status", { name: "Loading your NutriFree data" })).toBeVisible();
+  release();
   await expect(page.getByText("Synced to your account.")).toBeVisible();
 
   const country = page.getByRole("combobox", { name: "Country" });
@@ -44,36 +51,33 @@ test("syncs progress and requires proof of email ownership on a new device", asy
     await other.goto("/me");
     await other.getByLabel("Email", { exact: true }).fill(email);
     await other.getByRole("button", { name: "Save email", exact: true }).click();
-    await expect(other.getByRole("alert").filter({ hasText: "This email is already in use" })).toContainText("This email is already in use");
-    expect((await other.request.get("/api/nutrifree/sync")).status()).toBe(401);
-    const mailDirectory = process.env.NUTRIFREE_TEST_MAIL_DIR;
-    const restored = mailDirectory ? other : page;
-    if (mailDirectory) {
-      await other.goto("/");
-      await other.getByRole("button", { name: "I already have a plan" }).click();
-      await other.getByLabel("Saved plan email").fill(email);
-      await other.getByRole("button", { name: "Load my plan" }).click();
-      await expect(other.getByText("If a plan is linked to that email", { exact: false })).toBeVisible();
-
-      let link = "";
-      await expect.poll(async () => {
-        link = await readFile(`${mailDirectory}/${email}.txt`, "utf8").catch(() => "");
-        return link.length > 0;
-      }).toBe(true);
-      await other.goto(link);
-      await other.getByRole("button", { name: "Open my dashboard" }).click();
-      await expect(other.getByRole("heading", { name: /Sync Test/ })).toBeVisible();
-      expect(await other.evaluate(() => [
-        localStorage.getItem("nutrifree-v1"), localStorage.getItem("nutrifree-sync"),
-      ])).toEqual([null, null]);
-    } else {
-      await page.evaluate(() => {
-        localStorage.removeItem("nutrifree-v1");
-        localStorage.removeItem("nutrifree-sync");
-      });
-      await page.goto("/");
-      await expect(page.getByRole("heading", { name: /Sync Test/ })).toBeVisible();
-    }
+    await expect(other.getByRole("alert").filter({ hasText: "This email is already linked" })).toBeVisible();
+    await other.goto("/");
+    await other.getByRole("button", { name: "I already have a plan" }).click();
+    await other.getByLabel("Saved plan email").fill(email);
+    await other.getByRole("button", { name: "Load my plan" }).click();
+    await expect(other.getByText("No saved plan was found for this email in this browser.", { exact: true })).toBeVisible();
+    await other.getByRole("button", { name: "Start a new plan" }).click();
+    await expect(other.getByLabel("Your name")).toBeVisible();
+    await page.evaluate(() => {
+      localStorage.removeItem("nutrifree-v1");
+      localStorage.removeItem("nutrifree-sync");
+    });
+    const restored = page;
+    await restored.goto("/");
+    await expect(restored.getByRole("heading", { name: /Sync Test/ })).toBeVisible();
+    await restored.goto("/me");
+    await expect(restored.getByRole("heading", { name: "Linked email" })).toBeVisible();
+    await expect(restored.getByLabel("Email", { exact: true })).toHaveValue(email);
+    await expect(restored.getByLabel("Email", { exact: true })).toHaveAttribute("readonly", "");
+    await expect(restored.getByText("Your meal plan and progress are synced to this email.")).toBeVisible();
+    const newEmail = `updated-${email}`;
+    await restored.getByRole("button", { name: "Change email", exact: true }).click();
+    await restored.getByLabel("New email address").fill(newEmail);
+    await restored.getByRole("button", { name: "Update email address" }).click();
+    await expect(restored.getByLabel("Email", { exact: true })).toHaveValue(newEmail);
+    await restored.reload();
+    await expect(restored.getByLabel("Email", { exact: true })).toHaveValue(newEmail);
     await restored.goto("/meals");
     await expect(restored.locator("#breakfast").getByRole("heading", { level: 2 })).toHaveText(dish ?? "");
     await expect(restored.getByRole("button", { name: "Breakfast logged" })).toBeDisabled();

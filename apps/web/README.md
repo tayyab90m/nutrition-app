@@ -1,6 +1,6 @@
 # NutriFree frontend
 
-The Next.js PWA runs onboarding, nutrition calculations, meal planning and logging on the device. The browser keeps an offline copy. Adding an email creates a database record and a browser session. Onboarding answers, planning preferences, logged meal snapshots and weigh-ins sync to that record. Users on a new device request a one-time email link. Verified accounts load from the database and keep unsynced edits in memory while the tab is open.
+The Next.js PWA runs onboarding, nutrition calculations, meal planning and logging on the device. The browser keeps an offline copy. Email is required as the second onboarding question. It creates a database record and a browser session. Me shows the email read-only until the user selects Change email. Onboarding answers, planning preferences, logged meal snapshots and weigh-ins sync to that record. Saved plans can be opened in the browser with an active NutriFree session. Verified accounts load from the database and keep unsynced edits in memory while the tab is open.
 
 ## App flow
 

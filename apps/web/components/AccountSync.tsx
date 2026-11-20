@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { accountStateOf, stopSavingAccountOnDevice, todayIso, useHydrated, useStore } from "@/lib/store";
 import {
-  AccountError, enrollEmail, requestRecoveryEmail, restoreSession, syncRequest, verifyRecoveryLink,
+  AccountError, enrollEmail, restoreSession, syncRequest, updateLinkedEmail,
   type AccountUser, type CloudState,
 } from "@/lib/account-api";
 import { derive } from "@/lib/derive";
@@ -13,7 +13,7 @@ import { Button, Card } from "./ui";
 
 const ACCOUNT_KEY = "nutrifree-sync";
 const PLAN_NOT_FOUND = "No saved plan was found for this email in this browser.";
-const EMAIL_TIP = "Use your email to recover your meal plan and progress on another device.";
+const EMAIL_TIP = "Attach your email to back up your meal plan and progress from this browser.";
 type SyncMarker = { userId: string; revision: number; pending: boolean };
 type SyncStatus = "checking" | "ready" | "saving" | "saved" | "offline" | "conflict";
 
@@ -37,8 +37,8 @@ type EmailSettings = {
   message: string;
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   loadSaved: () => void;
-  restorePlan: (email: string) => Promise<"restored" | "sent">;
-  redeemRecovery: (token: string) => Promise<void>;
+  restorePlan: (email: string) => Promise<void>;
+  changeEmail: (email: string) => Promise<void>;
 };
 
 const EmailContext = createContext<EmailSettings | null>(null);
@@ -49,7 +49,7 @@ export function useEmailSettings() {
   return settings;
 }
 
-function LoadingScreen() {
+export function LoadingScreen() {
   return (
     <section aria-label="Loading your NutriFree data" aria-busy="true" className="space-y-4" role="status">
       <span className="sr-only">Loading your NutriFree data…</span>
@@ -89,11 +89,10 @@ export function AccountSync({ children }: { children: ReactNode }) {
     writeMarker(marker);
   }
 
-  async function connect(account: AccountUser, importLocal: boolean, discardLocal = false, requireSaved = false) {
+  async function connect(account: AccountUser, importLocal: boolean, discardLocal = false, snapshot?: CloudState) {
     connected.current = false;
-    const remote = await syncRequest<CloudState>("/sync");
+    const remote = snapshot ?? await syncRequest<CloudState>("/sync");
     if (remote.userId !== account.id) throw new Error("The signed-in account changed. Sign in again.");
-    if (requireSaved && !remote.state) throw new AccountError(404, PLAN_NOT_FOUND);
     const previous = readMarker();
     setUser(account);
     verifiedSession.current = account.emailVerified;
@@ -127,7 +126,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     let cancelled = false;
     const restore = () => {
-      if (connected.current || window.location.pathname === "/recover") return;
+      if (connected.current) return;
       void restoreSession().then(async (account) => {
         if (cancelled) return;
         if (!account.email) {
@@ -227,46 +226,42 @@ export function AccountSync({ children }: { children: ReactNode }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status === "checking") return;
-    const form = new FormData(event.currentTarget);
+    const email = String(new FormData(event.currentTarget).get("email")).trim();
     setBusy(true);
     setMessage("");
     try {
-      const account = await enrollEmail(String(form.get("email")).trim());
+      const account = await enrollEmail(email);
       if (!readMarker()) {
         writeMarker({ userId: account.id, revision: 0, pending: true });
       }
       await connect(account, true);
     } catch (error) {
-      setMessage(error instanceof AccountError ? error.message : "Couldn’t connect. Check your connection and try again.");
+      if (error instanceof AccountError && error.status === 409) {
+        setMessage("This email is already linked. Open your plan in the original browser, or use a different email.");
+      } else {
+        setMessage(error instanceof AccountError ? error.message : "Couldn’t connect. Check your connection and try again.");
+      }
     } finally {
       setBusy(false);
     }
   }
 
-  async function restorePlan(email: string): Promise<"restored" | "sent"> {
-    const normalized = email.trim().toLowerCase();
+  async function restorePlan(email: string) {
     try {
+      const snapshot = await syncRequest<CloudState>("/sync/open", "POST", { email });
       const account = await restoreSession();
-      if (account.email?.toLowerCase() === normalized) {
-        await connect(account, false, false, true);
-        return "restored";
-      }
+      await connect(account, false, false, snapshot);
     } catch (error) {
-      if (!(error instanceof AccountError) || error.status !== 401) throw error;
+      if (error instanceof AccountError && (error.status === 401 || error.status === 404)) {
+        throw new AccountError(404, PLAN_NOT_FOUND);
+      }
+      throw error;
     }
-    await requestRecoveryEmail(normalized);
-    return "sent";
-  }
-
-  async function redeemRecovery(token: string) {
-    // Use the verified session on this device without relying on an existing
-    // browser storage marker or a claim about who owns an email address.
-    const account = await verifyRecoveryLink(token);
-    await connect(account, false);
   }
 
   const settings = {
-    user, status, busy, message, submit, restorePlan, redeemRecovery,
+    user, status, busy, message, submit, restorePlan,
+    changeEmail: async (email: string) => { setUser(await updateLinkedEmail(email)); },
     loadSaved: () => {
       if (user) void connect(user, false, true).catch(() => setMessage("Couldn’t load the saved copy."));
     },
@@ -281,7 +276,8 @@ export function EmailForm() {
   const { submit, busy, message } = useEmailSettings();
   return (
     <>
-      <form onSubmit={submit} className="grid grid-cols-1 items-end gap-x-3 gap-y-2.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+      {busy ? <LoadingScreen /> : null}
+      <form onSubmit={submit} aria-busy={busy} className={busy ? "hidden" : "grid grid-cols-1 items-end gap-x-3 gap-y-2.5 sm:grid-cols-[minmax(0,1fr)_auto]"}>
         <label className="block text-sm font-medium">
           Email
           <input name="email" type="email" autoComplete="email" required maxLength={254}
@@ -298,19 +294,55 @@ export function EmailForm() {
 }
 
 export function EmailSettingsCard() {
-  const { user, status, loadSaved } = useEmailSettings();
+  const { user, status, loadSaved, changeEmail } = useEmailSettings();
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [emailError, setEmailError] = useState("");
+
+  async function saveEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setEmailError("");
+    try {
+      await changeEmail(String(new FormData(event.currentTarget).get("newEmail")).trim());
+      setEditing(false);
+    } catch (error) {
+      setEmailError(error instanceof AccountError ? error.message : "Couldn’t update your email. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <Card className="space-y-3 border-brand-border/80 sm:px-6">
-      <h2 className="font-display text-lg font-semibold">{user ? "Email backup" : "Back up your progress"}</h2>
+      <h2 className="font-display text-lg font-semibold">{user ? "Linked email" : "Back up your progress"}</h2>
       {user ? (
         <div className="space-y-1">
-          <p className="break-all text-sm font-semibold">{user.email}</p>
+          <label className="block text-sm font-medium">
+            Email
+            <input type="email" readOnly value={user.email ?? ""} placeholder={user.email ?? "Linked email"}
+              className="mt-1 block w-full rounded-xl border border-border bg-surface-2 p-3" />
+          </label>
           <p className="text-sm text-ink-soft" role="status">
-            {status === "saved" ? "Synced to your account."
+            {status === "saved" ? "Your meal plan and progress are synced to this email."
               : status === "conflict" ? "The server has a newer copy. Your changes are still on this device."
                 : status === "offline" ? "Changes are waiting to sync. Keep this tab open until you’re back online."
                   : "Syncing your data…"}
           </p>
+          {editing ? (
+            <form onSubmit={saveEmail} className="space-y-3 pt-2">
+              <label className="block text-sm font-medium">
+                New email address
+                <input name="newEmail" type="email" autoComplete="email" required maxLength={254}
+                  className="mt-1 block w-full rounded-xl border border-border bg-surface-2 p-3" />
+              </label>
+              {emailError ? <p role="alert" className="text-sm text-danger">{emailError}</p> : null}
+              <Button type="submit" disabled={saving}>{saving ? "Updating…" : "Update email address"}</Button>
+              <Button variant="ghost" disabled={saving} onClick={() => setEditing(false)}>Cancel</Button>
+            </form>
+          ) : (
+            <Button variant="secondary" onClick={() => { setEmailError(""); setEditing(true); }}>Change email</Button>
+          )}
           {status === "conflict" ? (
             <Button variant="secondary" onClick={loadSaved}>Discard local changes and load saved copy</Button>
           ) : null}

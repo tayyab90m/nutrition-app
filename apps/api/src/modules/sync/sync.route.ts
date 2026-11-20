@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { ConflictError } from "../../utils/errors";
+import { ConflictError, NotFoundError } from "../../utils/errors";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const slot = z.enum(["breakfast", "lunch", "dinner", "snack"]);
@@ -74,6 +74,16 @@ export default async function syncRoutes(app: FastifyInstance) {
       select: { revision: true, state: true },
     });
     return { userId: request.auth!.userId, ...(row ?? { revision: 0, state: null }) };
+  });
+
+  app.post("/open", authenticated, async (request) => {
+    const { email } = z.object({ email: z.string().trim().email().max(254) }).parse(request.body);
+    const user = await app.prisma.user.findFirst({
+      where: { id: request.auth!.userId, email: email.toLowerCase() },
+      select: { id: true, accountState: { select: { revision: true, state: true } } },
+    });
+    if (!user?.accountState) throw new NotFoundError("No saved plan was found for this email in this browser.", "plan-not-found");
+    return { userId: user.id, ...user.accountState };
   });
 
   app.put("/", { ...authenticated, bodyLimit: 4 * 1024 * 1024 }, async (request) => {

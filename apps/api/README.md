@@ -45,5 +45,3 @@ Create a separate `nutrifree_test` PostgreSQL database owned by the local app us
 ## Deploy
 
 Use [render.yaml](../../render.yaml) as the Render Blueprint and provision PostgreSQL with `pg_trgm` support, such as Neon. Set `DATABASE_URL` and the exact web `CORS_ORIGIN` in Render. The Blueprint generates the signing secrets. The Render container applies checked-in migrations before starting the API. For a new hosted database, run `pnpm db:seed` after the first successful deployment to load the food seed data. After deployment, check `/ready` for database status. Set `REDIS_URL` if multiple API instances need shared rate limits.
-
-Password-free recovery uses Resend. Set `RESEND_API_KEY` and `RECOVERY_FROM_EMAIL` to a sender on your verified domain. Set `RECOVERY_WEB_ORIGIN` if the public web app uses a different origin from `https://nutri-free.vercel.app`. After the recovery migration is applied, links expire after 15 minutes and can be used once.

@@ -277,7 +277,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
       if (user) void connect(user, false, true).catch(() => setMessage("Couldn’t load the saved copy."));
     },
   };
-  const personalPage = path === "/" || path === "/me" || path === "/meals" || path === "/progress" || path === "/scan";
+  const personalPage = path === "/me" || path === "/meals" || path === "/progress" || path === "/scan";
   if (personalPage && (!hydrated || status === "checking")) return <LoadingScreen />;
 
   return <EmailContext.Provider value={settings}>{children}</EmailContext.Provider>;

@@ -295,14 +295,6 @@ export const useStore = create<NutriState>()(
   ),
 );
 
-/** Verified accounts load from PostgreSQL and keep edits in memory until synced. */
-export function stopSavingAccountOnDevice() {
-  useStore.persist?.clearStorage();
-  useStore.persist?.setOptions({
-    storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-  });
-}
-
 /** True once persisted state is in place; guards against hydration mismatch. */
 export function useHydrated(): boolean {
   return useStore((s) => s.hydrated);

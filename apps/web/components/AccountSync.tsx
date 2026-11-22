@@ -2,17 +2,17 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { accountStateOf, stopSavingAccountOnDevice, todayIso, useHydrated, useStore } from "@/lib/store";
+import { accountStateOf, todayIso, useHydrated, useStore } from "@/lib/store";
 import {
   AccountError, enrollEmail, restoreSession, syncRequest, updateLinkedEmail,
   type AccountUser, type CloudState,
 } from "@/lib/account-api";
 import { derive } from "@/lib/derive";
 import { buildDraft } from "@/lib/onboarding";
+import { AppLink } from "./AppLink";
 import { Button, Card } from "./ui";
 
 const ACCOUNT_KEY = "nutrifree-sync";
-const PLAN_NOT_FOUND = "No saved plan was found for this email in this browser.";
 const EMAIL_TIP = "Attach your email to back up your meal plan and progress from this browser.";
 type SyncMarker = { userId: string; revision: number; pending: boolean };
 type SyncStatus = "checking" | "ready" | "saving" | "saved" | "offline" | "conflict";
@@ -37,7 +37,6 @@ type EmailSettings = {
   message: string;
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   loadSaved: () => void;
-  restorePlan: (email: string) => Promise<void>;
   changeEmail: (email: string) => Promise<void>;
 };
 
@@ -74,28 +73,15 @@ export function AccountSync({ children }: { children: ReactNode }) {
   const connected = useRef(false);
   const suppressChanges = useRef(false);
   const pending = useRef(false);
-  const verifiedSession = useRef(false);
-  const databaseOnly = useRef(false);
   const flush = useRef<(() => void) | undefined>(undefined);
+  const refreshSaved = useRef<(() => void) | undefined>(undefined);
 
-  function remember(marker: SyncMarker) {
-    if (databaseOnly.current) return;
-    if (verifiedSession.current && !marker.pending) {
-      databaseOnly.current = true;
-      stopSavingAccountOnDevice();
-      localStorage.removeItem(ACCOUNT_KEY);
-      return;
-    }
-    writeMarker(marker);
-  }
-
-  async function connect(account: AccountUser, importLocal: boolean, discardLocal = false, snapshot?: CloudState) {
+  async function connect(account: AccountUser, importLocal: boolean, discardLocal = false) {
     connected.current = false;
-    const remote = snapshot ?? await syncRequest<CloudState>("/sync");
+    const remote = await syncRequest<CloudState>("/sync");
     if (remote.userId !== account.id) throw new Error("The signed-in account changed. Sign in again.");
     const previous = readMarker();
     setUser(account);
-    verifiedSession.current = account.emailVerified;
 
     if (!discardLocal && previous?.userId === account.id && previous.pending && previous.revision !== remote.revision) {
       setStatus("conflict");
@@ -115,7 +101,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
       suppressChanges.current = false;
     }
     marker.current = { userId: account.id, revision: remote.revision, pending: keepLocal };
-    remember(marker.current);
+    writeMarker(marker.current);
     pending.current = keepLocal;
     connected.current = true;
     setStatus(keepLocal ? "saving" : "saved");
@@ -177,7 +163,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
         });
         if (stopped || marker.current?.userId !== current.userId) return;
         marker.current = { ...current, revision: result.revision, pending: pending.current };
-        remember(marker.current);
+        writeMarker(marker.current);
         setStatus(pending.current ? "saving" : "saved");
       } catch (error) {
         if (stopped) return;
@@ -201,6 +187,35 @@ export function AccountSync({ children }: { children: ReactNode }) {
       if (pending.current && connected.current) schedule();
     }
 
+    async function refreshCleanCopy() {
+      const current = marker.current;
+      if (!connected.current || !current || pending.current || saving) return;
+      try {
+        const remote = await syncRequest<CloudState>("/sync");
+        if (stopped || marker.current !== current || pending.current || saving || !connected.current) return;
+        if (remote.userId !== current.userId) {
+          window.location.reload();
+          return;
+        }
+        if (!remote.state || remote.revision <= current.revision) return;
+        suppressChanges.current = true;
+        try {
+          useStore.setState(accountStateOf(remote.state));
+        } finally {
+          suppressChanges.current = false;
+        }
+        marker.current = { ...current, revision: remote.revision, pending: false };
+        writeMarker(marker.current);
+      } catch (error) {
+        if (stopped || marker.current !== current || pending.current || saving) return;
+        if (error instanceof AccountError && error.status === 401) {
+          connected.current = false;
+          setUser(undefined);
+          setStatus("ready");
+        }
+      }
+    }
+
     function schedule() {
       clearTimeout(timer);
       timer = setTimeout(() => { void save(); }, 400);
@@ -210,18 +225,27 @@ export function AccountSync({ children }: { children: ReactNode }) {
       if (suppressChanges.current || JSON.stringify(accountStateOf(next)) === JSON.stringify(accountStateOf(previous))) return;
       pending.current = true;
       const current = marker.current ?? readMarker();
-      if (current) remember({ ...current, pending: true });
+      if (current) writeMarker({ ...current, pending: true });
       schedule();
     });
+    const reloadSaved = () => { void refreshCleanCopy(); };
+    refreshSaved.current = reloadSaved;
+    window.addEventListener("focus", reloadSaved);
+    window.addEventListener("online", reloadSaved);
     window.addEventListener("online", schedule);
     return () => {
       stopped = true;
       clearTimeout(timer);
       unsubscribe();
       window.removeEventListener("online", schedule);
+      window.removeEventListener("online", reloadSaved);
+      window.removeEventListener("focus", reloadSaved);
+      refreshSaved.current = undefined;
       flush.current = undefined;
     };
   }, [hydrated]);
+
+  useEffect(() => { refreshSaved.current?.(); }, [path]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -237,7 +261,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
       await connect(account, true);
     } catch (error) {
       if (error instanceof AccountError && error.status === 409) {
-        setMessage("This email is already linked. Open your plan in the original browser, or use a different email.");
+        setMessage("This email is already linked. Use Open saved plan to get an email code.");
       } else {
         setMessage(error instanceof AccountError ? error.message : "Couldn’t connect. Check your connection and try again.");
       }
@@ -246,21 +270,8 @@ export function AccountSync({ children }: { children: ReactNode }) {
     }
   }
 
-  async function restorePlan(email: string) {
-    try {
-      const snapshot = await syncRequest<CloudState>("/sync/open", "POST", { email });
-      const account = await restoreSession();
-      await connect(account, false, false, snapshot);
-    } catch (error) {
-      if (error instanceof AccountError && (error.status === 401 || error.status === 404)) {
-        throw new AccountError(404, PLAN_NOT_FOUND);
-      }
-      throw error;
-    }
-  }
-
   const settings = {
-    user, status, busy, message, submit, restorePlan,
+    user, status, busy, message, submit,
     changeEmail: async (email: string) => { setUser(await updateLinkedEmail(email)); },
     loadSaved: () => {
       if (user) void connect(user, false, true).catch(() => setMessage("Couldn’t load the saved copy."));
@@ -288,6 +299,7 @@ export function EmailForm() {
           {busy ? "Saving…" : "Save email"}
         </Button>
       </form>
+      <AppLink href="/recover" className="mt-2 inline-block text-sm font-semibold text-brand">Open saved plan</AppLink>
       {message ? <p className="mt-2 text-sm" role="alert">{message}</p> : null}
     </>
   );

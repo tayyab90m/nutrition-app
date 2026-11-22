@@ -39,6 +39,10 @@ const envSchema = z
     RATE_LIMIT_WINDOW: z.string().default("1 minute"),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
 
+    RECOVERY_EMAIL_FROM: z.string().min(1).optional(),
+    RECOVERY_EMAIL_TEMPLATE_ID: z.string().min(1).optional(),
+    RESEND_API_KEY: z.string().min(1).optional(),
+
     COOKIE_DOMAIN: z.string().optional(),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])

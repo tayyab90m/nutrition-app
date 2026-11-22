@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { buildEmailRecovery } from "./email-recovery";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { env } from "../../config/env";
 import { REFRESH_COOKIE } from "../../plugins/auth";
@@ -15,6 +17,7 @@ import type { TokenPair } from "./session.service";
 
 export default async function authRoutes(fastify: FastifyInstance) {
   const auth = buildAuthService(fastify);
+  const recovery = buildEmailRecovery(fastify);
 
   // Signing in and registering are the endpoints worth guessing at, so they
   // get a far tighter per-identity window than the rest of the API.
@@ -67,6 +70,21 @@ export default async function authRoutes(fastify: FastifyInstance) {
     const body = guestBodySchema.required({ email: true }).parse(request.body);
     const result = await auth.createGuest(body, request);
     return deliver(reply, result, "cookie", 201);
+  });
+
+  fastify.post("/recovery", strict, async (request, reply) => {
+    const { email } = guestBodySchema.required({ email: true }).pick({ email: true }).parse(request.body);
+    await recovery.send(email);
+    return reply.header("Cache-Control", "no-store").code(202).send({ ok: true });
+  });
+
+  fastify.post("/recovery/confirm", strict, async (request, reply) => {
+    const { email, code } = guestBodySchema.required({ email: true }).pick({ email: true })
+      .extend({ code: z.string().trim().regex(/^[A-Za-z0-9_-]{12}$/) }).parse(request.body);
+    const user = await recovery.consume(email, code);
+    const tokens = await auth.sessions.start(user, request);
+    reply.header("Cache-Control", "no-store");
+    return deliver(reply, { user, tokens }, "cookie");
   });
 
   fastify.patch("/email", { ...strict, preHandler: [fastify.authenticate] }, async (request, reply) => {

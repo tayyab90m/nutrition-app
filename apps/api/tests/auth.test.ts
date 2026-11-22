@@ -1,6 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { FastifyInstance } from "fastify";
+import { hashToken, randomToken } from "../src/utils/hash";
 import { buildApp } from "../src/app";
 import { PASSWORD, createGuest, login, registerUser, uniqueEmail } from "./helpers";
 
@@ -33,6 +34,37 @@ describe("auth", () => {
     const cookies = response.cookies.map((cookie) => cookie.name);
     assert.ok(cookies.includes("nf_at"));
     assert.ok(cookies.includes("nf_rt"));
+  });
+
+  it("opens the original saved state in a new browser using a single-use email code", async () => {
+    const email = uniqueEmail("recovery");
+    const enrolled = await app.inject({ method: "POST", url: "/v1/auth/email", payload: { email } });
+    assert.equal(enrolled.statusCode, 201);
+    const { user, sessionId } = enrolled.json();
+    const state = { answers: { name: "Saved name" } };
+    await app.prisma.accountState.create({ data: { userId: user.id, revision: 1, state } });
+
+    const code = randomToken(9);
+    const now = new Date();
+    await app.prisma.emailRecoveryLink.create({
+      data: {
+        userId: user.id, email, tokenHash: hashToken(`${email}:${code}`),
+        requestedAt: now, expiresAt: new Date(now.getTime() + 60_000),
+      },
+    });
+    const url = "/v1/auth/recovery/confirm";
+    const wrong = await app.inject({ method: "POST", url, payload: { email, code: randomToken(9) } });
+    assert.equal(wrong.statusCode, 401);
+    const confirmed = await app.inject({ method: "POST", url, payload: { email, code } });
+    assert.equal(confirmed.statusCode, 200);
+    assert.notEqual(confirmed.json().sessionId, sessionId);
+    const access = confirmed.cookies.find((cookie) => cookie.name === "nf_at");
+    assert.ok(access);
+    const saved = await app.inject({ method: "GET", url: "/v1/sync", cookies: { nf_at: access.value } });
+    assert.equal(saved.statusCode, 200);
+    assert.deepEqual(saved.json(), { userId: user.id, revision: 1, state });
+    const replay = await app.inject({ method: "POST", url, payload: { email, code } });
+    assert.equal(replay.statusCode, 401);
   });
 
   it("sets httpOnly, SameSite auth cookies", async () => {

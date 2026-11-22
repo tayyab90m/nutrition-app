@@ -36,6 +36,13 @@ services:
         generateValue: true
       - key: COOKIE_SECRET
         generateValue: true
+      # Recovery email delivery. Set both in the Render dashboard.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RECOVERY_EMAIL_FROM
+        sync: false
+      - key: RECOVERY_EMAIL_TEMPLATE_ID
+        value: login-verification-code
       # REDIS_URL is deliberately unset. Without it the rate limiter uses
       # per-process counters, which is correct for a single instance, and
       # /ready reports `rateLimitStore` so it can never be a silent downgrade.

@@ -1,6 +1,6 @@
 # NutriFree frontend
 
-The Next.js PWA runs onboarding, nutrition calculations, meal planning and logging on the device. The browser keeps an offline copy. Email is required as the second onboarding question. It creates a database record and a browser session. Me shows the email read-only until the user selects Change email. Onboarding answers, planning preferences, logged meal snapshots and weigh-ins sync to that record. Saved plans can be opened in the browser with an active NutriFree session. Verified accounts load from the database and keep unsynced edits in memory while the tab is open.
+The Next.js PWA runs onboarding, nutrition calculations, meal planning and logging on the device. The browser keeps an offline copy. Email is required as the second onboarding question. It creates a database record and a browser session. Me shows the email read-only until the user selects Change email. Onboarding answers, planning preferences, logged meal snapshots and weigh-ins sync to that record. Opening the app with an active session fetches the saved state from the API. On a new browser, choose I already have a plan and enter the one-time code sent to the linked email. This opens the dashboard and creates a device session for future visits.
 
 ## App flow
 
@@ -40,6 +40,24 @@ pnpm --filter @nutrifree/web test:e2e
 ```
 
 Playwright starts its own local server. Set `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` to use an installed Chrome. To include real MediaPipe inference in the tests, set `NUTRIFREE_SCAN_TEST_IMAGE` to a full-body test photo, or `NUTRIFREE_SCAN_TEST_VIDEO` to a Y4M camera fixture with a centered full-body subject. The fixtures stay outside the repo and the tests never access the machine's real camera.
+
+### Recovery browser test
+
+After preparing the isolated API test database, create a temporary mailbox directory and export its path as `NUTRIFREE_TEST_MAILBOX` in both terminals. Start the API locally from `apps/api` with the test database and a fake Resend transport:
+
+```bash
+NODE_ENV=test HOST=127.0.0.1 RESEND_API_KEY=local-test RECOVERY_EMAIL_FROM=test@nutrifree.test \
+  node --import tsx --import ./tests/setup.ts --import ./tests/recovery-mailbox.mjs src/server.ts
+```
+
+Build the web app with `NUTRIFREE_API_ORIGIN` pointing at that API. Run the browser test with `NUTRIFREE_TEST_SYNC=1`:
+
+```bash
+NUTRIFREE_API_ORIGIN=http://127.0.0.1:4000 pnpm --filter @nutrifree/web build
+NUTRIFREE_TEST_SYNC=1 pnpm --filter @nutrifree/web exec playwright test e2e/account-sync.spec.ts --project desktop
+```
+
+The test saves a profile and progress, requests a recovery code in a new browser, reads the outgoing message from the temporary mailbox, and verifies the dashboard and weigh-in after reload. The test makes no external email requests.
 
 ## Deploy
 

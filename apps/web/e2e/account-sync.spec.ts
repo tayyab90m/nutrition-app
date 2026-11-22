@@ -1,8 +1,10 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 test.skip(!process.env.NUTRIFREE_TEST_SYNC, "Requires the local API and test database");
 
-test("syncs progress and opens saved plans only for the matching browser session", async ({ page, browser, baseURL }) => {
+test("syncs progress and offers email recovery on a new browser", async ({ page, browser, baseURL }) => {
   const email = `sync-${crypto.randomUUID()}@nutrifree.test`;
   await page.goto("/");
   await page.getByRole("textbox", { name: "Your name" }).fill("Sync Test");
@@ -53,12 +55,25 @@ test("syncs progress and opens saved plans only for the matching browser session
     await other.getByRole("button", { name: "Save email", exact: true }).click();
     await expect(other.getByRole("alert").filter({ hasText: "This email is already linked" })).toBeVisible();
     await other.goto("/");
-    await other.getByRole("button", { name: "I already have a plan" }).click();
-    await other.getByLabel("Saved plan email").fill(email);
-    await other.getByRole("button", { name: "Load my plan" }).click();
-    await expect(other.getByText("No saved plan was found for this email in this browser.", { exact: true })).toBeVisible();
-    await other.getByRole("button", { name: "Start a new plan" }).click();
-    await expect(other.getByLabel("Your name")).toBeVisible();
+    await other.getByRole("link", { name: "I already have a plan" }).click();
+    await expect(other.getByLabel("Saved plan email")).toBeVisible();
+    await expect(other.getByRole("button", { name: "Send code" })).toBeVisible();
+    const mailbox = process.env.NUTRIFREE_TEST_MAILBOX;
+    if (mailbox) {
+      await other.getByLabel("Saved plan email").fill(email);
+      await other.getByRole("button", { name: "Send code" }).click();
+      await expect(other.getByLabel("Email code")).toBeVisible();
+      const message = await readFile(join(mailbox, email), "utf8");
+      const code = message.match(/^([A-Za-z0-9_-]{12})$/m)?.[1];
+      expect(code).toBeDefined();
+      await other.getByLabel("Email code").fill(code!);
+      await other.getByRole("button", { name: "Open dashboard" }).click();
+      await expect(other.getByRole("heading", { name: /Sync Test/ })).toBeVisible();
+      await other.goto("/progress");
+      await expect(other.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
+      await other.reload();
+      await expect(other.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
+    }
     await page.evaluate(() => {
       localStorage.removeItem("nutrifree-v1");
       localStorage.removeItem("nutrifree-sync");

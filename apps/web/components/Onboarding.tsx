@@ -1,12 +1,11 @@
 "use client";
 
 import { AppLink } from "@/components/AppLink";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef } from "react";
 import { askedSteps, nextStep, STEPS, type AnswerValue } from "@/lib/onboarding";
-import { AccountError } from "@/lib/account-api";
 import { useStore } from "@/lib/store";
 import { StepControl } from "./StepControl";
-import { EmailForm, LoadingScreen, useEmailSettings } from "./AccountSync";
+import { EmailForm, useEmailSettings } from "./AccountSync";
 import { Button, Card } from "./ui";
 
 export function Onboarding() {
@@ -17,10 +16,7 @@ export function Onboarding() {
 
   const asked = askedSteps(answers, region);
   const current = nextStep(answers, region);
-  const { user, status, restorePlan } = useEmailSettings();
-  const [showExistingPlan, setShowExistingPlan] = useState(false);
-  const [restoring, setRestoring] = useState(false);
-  const [restoreError, setRestoreError] = useState("");
+  const { user, status } = useEmailSettings();
   const askEmail = asked.length > 0 && !user;
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -38,51 +34,11 @@ export function Onboarding() {
 
   const submit = (value: AnswerValue) => answer(step.id, value);
 
-  if (restoring) return <LoadingScreen />;
-
-  async function loadExistingPlan(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    setRestoring(true);
-    setRestoreError("");
-    try {
-      await restorePlan(String(data.get("planEmail")));
-    } catch (error) {
-      setRestoreError(error instanceof AccountError ? error.message : "Couldn’t load your plan. Please try again.");
-    } finally {
-      setRestoring(false);
-    }
-  }
-
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="font-display text-2xl font-semibold tracking-tight">Set up your meal plan</h1>
       {asked.length === 0 && !user ? (
-        <div>
-          <Button variant="secondary" onClick={() => setShowExistingPlan((visible) => !visible)}
-            aria-expanded={showExistingPlan} aria-controls="existing-plan">
-            I already have a plan
-          </Button>
-          {showExistingPlan ? (
-            <Card id="existing-plan" className="mt-2 text-sm text-ink-soft">
-              <form onSubmit={loadExistingPlan} className="space-y-3" aria-busy={restoring}>
-                <label className="block font-medium text-ink">
-                  Saved plan email
-                  <input name="planEmail" type="email" autoComplete="email" required maxLength={254}
-                    aria-describedby="existing-plan-tip"
-                    className="mt-1 block min-h-12 w-full rounded-xl border border-border bg-surface-2 px-3 text-base" />
-                </label>
-                <p id="existing-plan-tip">Enter the email you used to save your plan in this browser.</p>
-                <Button type="submit" disabled={restoring}>{restoring ? "Loading your plan…" : "Load my plan"}</Button>
-                <Button variant="ghost" disabled={restoring} onClick={() => {
-                  setShowExistingPlan(false);
-                  setRestoreError("");
-                }}>Start a new plan</Button>
-                {restoreError ? <p role="alert" className="text-danger">{restoreError}</p> : null}
-              </form>
-            </Card>
-          ) : null}
-        </div>
+        <AppLink href="/recover" className="inline-block font-semibold text-brand">I already have a plan</AppLink>
       ) : null}
       {user && (status === "saved" || status === "saving") ? (
         <p role="status" className="text-sm text-brand">{status === "saved" ? "Synced to your account." : "Syncing your data…"}</p>

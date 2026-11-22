@@ -80,3 +80,11 @@ export async function syncRequest<T>(path: string, method?: string, body?: unkno
     return request<T>(path, method, body);
   }
 }
+
+export function requestRecoveryCode(email: string) {
+  return request<{ ok: true }>("/auth/recovery", "POST", { email });
+}
+
+export function confirmRecoveryCode(email: string, code: string) {
+  return request<{ user: AccountUser }>("/auth/recovery/confirm", "POST", { email, code });
+}

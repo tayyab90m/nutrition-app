@@ -42,7 +42,7 @@ export function buildAuthService(fastify: FastifyInstance) {
       select: PUBLIC_USER_SELECT,
     }).catch((error: unknown) => {
       if (email && typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
-        throw new ConflictError("This email is already in use. Continue on the original browser or use another email.");
+        throw new ConflictError("This email is already in use. Request a recovery code to open your saved plan.");
       }
       throw error;
     });

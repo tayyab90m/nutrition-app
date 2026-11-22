@@ -38,6 +38,10 @@ podman run -d --name nutrifree-redis -p 6379:6379 \
 
 Find request schemas and handlers in [src/modules](src/modules). `/health` checks the process and `/ready` reports database readiness and the rate-limit store.
 
+## Saved plan recovery
+
+Set `RESEND_API_KEY` and `RECOVERY_EMAIL_FROM` (an address on a verified sending domain) to enable passwordless recovery. The API emails a single-use code that expires after 15 minutes. Confirmation opens a new cookie-based device session for the existing user. Set `RECOVERY_EMAIL_TEMPLATE_ID` to a published template ID or alias with the string variable `recovery_code`. Delivery uses the [Resend Send Email API](https://resend.com/docs/api-reference/emails/send-email).
+
 ## Tests
 
 Create a separate `nutrifree_test` PostgreSQL database owned by the local app user. Set `TEST_DATABASE_URL` in `apps/api/.env` and run `pnpm api:test`. The suite resets and seeds the test database. It refuses to run if the test and development database URLs match. The workspace command `pnpm test` skips API tests when `TEST_DATABASE_URL` is unset.

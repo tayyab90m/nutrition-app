@@ -1,6 +1,6 @@
 # NutriFree architecture and project instructions
 
-NutriFree is a free, installable nutrition coach. New onboarding requires linking an email to a browser session. An existing browser can use its cached plan offline. Keep marginal cost per user near zero and keep the coach free of ads and trackers. Analytics, if introduced, use self-hosted PostHog.
+NutriFree is a free, installable nutrition coach. New onboarding requires linking an email to a browser session. The dashboard fetches saved state through the API when opened. An existing browser can use its cached plan offline. A new browser can recover the same plan and progress with a one-time email code, then gets its own device session. Keep marginal cost per user near zero and keep the coach free of ads and trackers. Analytics, if introduced, use self-hosted PostHog.
 
 Read this file before non-trivial changes. Update it when changing the architecture or product scope. See the [frontend guide](apps/web/README.md) and the [backend guide](apps/api/README.md) for setup, app flow and deployment.
 

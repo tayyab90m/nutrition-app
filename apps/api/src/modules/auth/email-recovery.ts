@@ -52,9 +52,13 @@ export function buildEmailRecovery(app: FastifyInstance) {
           }),
         }),
       });
-      if (!response.ok) throw new Error("Email provider rejected recovery message");
-    } catch {
-      app.log.warn("Could not deliver NutriFree recovery email");
+      if (!response.ok) {
+        app.log.warn({ providerStatus: response.status }, "Resend rejected NutriFree recovery email");
+      }
+    } catch (error) {
+      app.log.warn({
+        errorType: error instanceof Error ? error.name : "Unknown",
+      }, "Could not reach Resend for NutriFree recovery email");
     }
   }
 

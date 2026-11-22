@@ -63,7 +63,7 @@ The test saves a profile and progress, requests a recovery code in a new browser
 
 In Vercel, connect `tayyab90m/nutrition-app`, set the root directory to `apps/web` and use `main` as the production branch. The current web app runs without backend credentials. In the project dashboard, confirm the production domain points to a ready deployment from `main`. Check that the site loads and the planner shows three prices for a completed profile.
 
-Set `NUTRIFREE_SITE_URL` to the preferred public origin if it differs from Vercel's production URL. This origin drives the canonical links, social previews and `/sitemap.xml`. The sitemap lists the homepage and nutrition guides. Preview deployments and personal app screens ask search engines to skip indexing them.
+The default public origin is `https://www.nutrifreecoach.online`. Set `NUTRIFREE_SITE_URL` to override it for a different canonical host. This origin drives the canonical links, social previews and `/sitemap.xml`. The sitemap lists the homepage and nutrition guides. Preview deployments and personal app screens ask search engines to skip indexing them. Keep the Google Search Console ownership file in `public/` and submit `sitemap.xml` for the verified property.
 
 See [architecture and project instructions](../../AGENTS.md).
 

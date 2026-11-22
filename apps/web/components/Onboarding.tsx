@@ -36,7 +36,14 @@ export function Onboarding() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="font-display text-2xl font-semibold tracking-tight">Set up your meal plan</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight">
+        {asked.length === 0 ? "Free meal planner and nutrition coach" : "Set up your meal plan"}
+      </h1>
+      {asked.length === 0 ? (
+        <p className="max-w-lg text-ink-soft">
+          Build a meal plan for your goals and grocery budget, with portions, meal costs, and a daily macro breakdown.
+        </p>
+      ) : null}
       {asked.length === 0 && !user ? (
         <AppLink href="/recover" className="inline-block font-semibold text-brand">I already have a plan</AppLink>
       ) : null}

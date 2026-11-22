@@ -2,34 +2,33 @@ import type { Metadata } from "next";
 
 export const HOME_TITLE = "Free Meal Planner and Nutrition Coach";
 export const HOME_DESCRIPTION =
-  "Build a free meal plan with NutriFree. Compare three budgets, see portions and prices, and track meals and progress without an account.";
+  "Build a free meal plan around your goals and grocery budget. Compare meal costs, see portions and macros, and track your meals and progress.";
 
-const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-const configuredUrl = process.env.NUTRIFREE_SITE_URL ?? (productionHost && `https://${productionHost}`);
-export const siteUrl = configuredUrl ? new URL(configuredUrl) : undefined;
+const configuredUrl = process.env.NUTRIFREE_SITE_URL ?? "https://www.nutrifreecoach.online";
+export const siteUrl = new URL(configuredUrl);
 export const previewDeployment = process.env.VERCEL_ENV === "preview";
 
 export function publicPageMetadata(path: string, title: string, description: string): Metadata {
-  const url = siteUrl && new URL(path, siteUrl);
-  const image = siteUrl && new URL("/icon-512.png", siteUrl);
+  const url = new URL(path, siteUrl);
+  const image = new URL("/icon-512.png", siteUrl);
 
   return {
     title,
     description,
-    alternates: url ? { canonical: url } : undefined,
+    alternates: { canonical: url },
     openGraph: {
       type: "website",
       siteName: "NutriFree",
       title: `${title} | NutriFree`,
       description,
       url,
-      images: image ? [{ url: image, alt: "NutriFree" }] : undefined,
+      images: [{ url: image, alt: "NutriFree" }],
     },
     twitter: {
       card: "summary",
       title: `${title} | NutriFree`,
       description,
-      images: image ? [image] : undefined,
+      images: [image],
     },
   };
 }

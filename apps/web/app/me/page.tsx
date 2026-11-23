@@ -3,7 +3,6 @@
 import { EmailSettingsCard } from "@/components/AccountSync";
 
 import { MEDICAL_DISCLAIMER } from "@nutrifree/engine";
-import { AppLink } from "@/components/AppLink";
 import { useEffect, useState } from "react";
 import { StepControl } from "@/components/StepControl";
 import { Button, ButtonLink, Card, SectionTitle } from "@/components/ui";
@@ -78,14 +77,14 @@ export default function MePage() {
                       {step.answerLabel(value, draft)}
                     </p>
                   </div>
-                  <button
-                    type="button"
+                  <Button
+                    type="button" variant="secondary" compact
                     onClick={() => setEditing(isEditing ? null : step.id)}
-                    className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-brand"
+                    className="shrink-0"
                     aria-label={`${isEditing ? "Cancel editing" : "Change"} ${step.label.toLowerCase()}`}
                   >
                     {isEditing ? "Cancel" : "Change"}
-                  </button>
+                  </Button>
                 </div>
                 {isEditing ? (
                   <div className="mt-3">
@@ -144,9 +143,7 @@ export default function MePage() {
           {MEDICAL_DISCLAIMER}
         </p>
         <div className="mt-3">
-          <AppLink href="/scan" className="inline-flex min-h-12 items-center rounded-2xl px-5 text-sm font-semibold text-ink-soft hover:text-ink">
-            Open body scan
-          </AppLink>
+          <ButtonLink href="/scan" variant="secondary">Open body scan</ButtonLink>
         </div>
       </Card>
     </div>

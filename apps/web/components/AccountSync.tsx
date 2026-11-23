@@ -9,8 +9,7 @@ import {
 } from "@/lib/account-api";
 import { derive, previousMenusForDate } from "@/lib/derive";
 import { buildDraft } from "@/lib/onboarding";
-import { AppLink } from "./AppLink";
-import { Button, Card } from "./ui";
+import { Button, ButtonLink, Card } from "./ui";
 
 const ACCOUNT_KEY = "nutrifree-sync";
 const EMAIL_TIP = "Attach your email to back up your meal plan and progress from this browser.";
@@ -327,7 +326,7 @@ export function EmailForm() {
           {busy ? "Saving…" : "Save email"}
         </Button>
       </form>
-      <AppLink href="/recover" className="mt-2 inline-block text-sm font-semibold text-brand">Open saved plan</AppLink>
+      <ButtonLink href="/recover" variant="secondary" compact className="mt-2">Open saved plan</ButtonLink>
       {message ? <p className="mt-2 text-sm" role="alert">{message}</p> : null}
     </>
   );
@@ -394,7 +393,7 @@ export function EmailSettingsCard() {
               ? "Your plan is linked. Enter a one-time code to reconnect this browser and resume syncing."
               : "Your plan is linked. The saved copy is available on this device while we reconnect."}
           </p>
-          {status === "recovery" ? <AppLink href="/recover" className="inline-block font-semibold text-brand">Open saved plan</AppLink> : null}
+          {status === "recovery" ? <ButtonLink href="/recover" variant="secondary" compact>Open saved plan</ButtonLink> : null}
         </>
       ) : <EmailForm />}
     </Card>

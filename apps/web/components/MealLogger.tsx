@@ -155,7 +155,7 @@ export function MealLogger({
                             </p>
                           </div>
                           <Button
-                            type="button" variant="secondary" aria-label={`Add ${recipe.name}`} className="min-h-10 px-3"
+                            type="button" variant="secondary" compact aria-label={`Add ${recipe.name}`}
                             aria-expanded={selected === recipe.id}
                             onClick={() => setSelected(selected === recipe.id ? undefined : recipe.id)}
                           >

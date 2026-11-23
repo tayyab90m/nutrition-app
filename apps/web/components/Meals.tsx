@@ -2,7 +2,6 @@
 
 import { countryOf, hasOwnCuisine, poolRegionFor } from "@nutrifree/data";
 import { ACTIVITY_LABELS, type MealSlot, type PlannedMeal } from "@nutrifree/engine";
-import { AppLink } from "@/components/AppLink";
 import { useEffect, useState } from "react";
 import { useDerived } from "@/lib/derive";
 import { formatMealIngredient, platedPortions } from "@/lib/plated-portions";
@@ -189,9 +188,9 @@ export function Meals() {
           {moneyOf(day.budgetAllowance, currencyCountry)}.
         </p>
       ) : null}
-      <AppLink href="/me#food-budget" className="inline-block text-sm font-semibold text-brand">
+      <ButtonLink href="/me#food-budget" variant="secondary" compact>
         {draft.dailyBudget ? "Change food budget" : "Set a daily food budget"}
-      </AppLink>
+      </ButtonLink>
 
       {!day.withinProteinTolerance && derived.targets ? (
         <p className="px-1 text-sm leading-relaxed text-ink-soft">
@@ -269,25 +268,23 @@ function MealCard({
         >
           {logged ? "Meal logged" : "Log meal"}
         </Button>
-        <button
-          type="button"
+        <Button
+          variant="secondary" compact
           onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-controls={panelId}
-          className="min-h-11 justify-self-start text-left text-sm font-semibold text-brand"
+          aria-expanded={open} aria-controls={panelId}
+          className="justify-self-start"
         >
           {open ? "Hide recipe" : "How to make it"}
-        </button>
+        </Button>
 
-        <button
-          type="button"
-          onClick={onSwap}
-          disabled={logged}
-          className="flex min-h-11 items-center gap-2 justify-self-end rounded-full border border-border px-3.5 text-sm font-semibold text-ink-soft transition enabled:hover:border-border-strong enabled:hover:text-ink disabled:opacity-50"
+        <Button
+          variant="secondary" compact
+          onClick={onSwap} disabled={logged}
+          className="justify-self-end disabled:opacity-50"
         >
           <SwapIcon />
           Swap
-        </button>
+        </Button>
       </div>
 
       {open ? (

@@ -1,12 +1,11 @@
 "use client";
 
-import { AppLink } from "@/components/AppLink";
 import { useEffect, useRef } from "react";
 import { askedSteps, nextStep, STEPS, type AnswerValue } from "@/lib/onboarding";
 import { useStore } from "@/lib/store";
 import { StepControl } from "./StepControl";
 import { EmailForm, useEmailSettings } from "./AccountSync";
-import { Button, Card } from "./ui";
+import { Button, ButtonLink, Card } from "./ui";
 
 export function Onboarding() {
   const answers = useStore((s) => s.answers);
@@ -45,7 +44,7 @@ export function Onboarding() {
         </p>
       ) : null}
       {asked.length === 0 && !user && !linkedOnDevice ? (
-        <AppLink href="/recover" className="inline-block font-semibold text-brand">I already have a plan</AppLink>
+        <ButtonLink href="/recover" variant="secondary" compact>I already have a plan</ButtonLink>
       ) : null}
       {user && (status === "saved" || status === "saving") ? (
         <p role="status" className="text-sm text-brand">{status === "saved" ? "Synced to your account." : "Syncing your data…"}</p>
@@ -121,12 +120,7 @@ export function Onboarding() {
       )}
 
       {answers.height == null || answers.weight == null ? (
-        <AppLink
-          href="/scan"
-          className="inline-flex min-h-12 items-center rounded-2xl border border-border bg-surface-2 px-5 text-sm font-semibold text-brand hover:border-border-strong"
-        >
-          Scan your body
-        </AppLink>
+        <ButtonLink href="/scan" variant="secondary">Scan your body</ButtonLink>
       ) : null}
 
       <div ref={endRef} />

@@ -11,6 +11,7 @@
   --c-surface-3: #dceae4;
   --c-border: #d3e0da;
   --c-border-strong: #a6bcb3;
+  --c-control-border: #647d76;
 
   --c-ink: #142b29;
   --c-ink-soft: #3a5551;
@@ -54,6 +55,7 @@
   --color-surface-3: var(--c-surface-3);
   --color-border: var(--c-border);
   --color-border-strong: var(--c-border-strong);
+  --color-control-border: var(--c-control-border);
 
   --color-ink: var(--c-ink);
   --color-ink-soft: var(--c-ink-soft);

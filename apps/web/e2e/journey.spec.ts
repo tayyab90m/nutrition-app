@@ -25,7 +25,7 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   const name = testInfo.project.name === "mobile" ? "LongSyntheticNameForNarrowScreenTesting" : "QA Guest";
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Your name" })).toBeVisible();
   await fitsViewport(page);
   await page.getByRole("link", { name: "Scan your body" }).click();
   await page.getByRole("button", { name: "Enter my measurements manually" }).click();
@@ -314,6 +314,14 @@ test.describe("dashboard sync", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue(user.email);
     await expect(page.getByText("Your meal plan and progress are synced to this email.")).toBeVisible();
+
+    const scan = page.getByRole("link", { name: "Open body scan" });
+    await expect(scan).toHaveCSS("border-top-width", "2px");
+    await expect(scan).toHaveCSS("border-top-color", "rgb(100, 125, 118)");
+    await scan.focus();
+    await expect(scan).toHaveCSS("outline-width", "2px");
+    await scan.click();
+    await expect(page).toHaveURL(/\/scan$/);
   });
 
   test("loads the saved dashboard, logs portions, explains BMI, and rotates the checked menu", async ({ page }) => {
@@ -371,6 +379,7 @@ test.describe("dashboard sync", () => {
     const catalog = picker.getByRole("list", { name: "Meal catalog" });
     const recommended = catalog.getByRole("listitem").filter({ hasText: "Recommended for you" }).first();
     const addMeal = recommended.getByRole("button", { name: /^Add / });
+    await expect(addMeal).toHaveCSS("border-top-width", "2px");
     const mealName = (await addMeal.getAttribute("aria-label"))!.slice(4);
     await addMeal.click();
     await recommended.getByRole("spinbutton", { name: "Servings" }).fill("0.5");

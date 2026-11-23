@@ -53,30 +53,32 @@ export function Eyebrow({
 type ButtonStyle = {
   variant?: "primary" | "secondary" | "ghost" | "danger";
   full?: boolean;
+  compact?: boolean;
 };
 
 function buttonClass({
   variant = "primary",
   full = false,
+  compact = false,
   className = "",
 }: ButtonStyle & { className?: string }) {
   const styles = {
     primary: "bg-action text-action-ink font-bold hover:brightness-125",
-    secondary:
-      "bg-surface-2 text-ink border border-border hover:border-border-strong",
-    ghost: "text-ink-soft hover:text-ink",
-    danger: "bg-danger-soft text-danger border border-danger-border",
+    secondary: "border-2 border-control-border bg-surface text-brand hover:border-brand hover:bg-brand-soft",
+    ghost: "text-ink-soft hover:bg-surface-2 hover:text-ink",
+    danger: "border-2 border-danger bg-danger-soft text-danger hover:bg-surface",
   }[variant];
 
-  return `inline-flex min-h-12 items-center justify-center rounded-2xl px-5 text-center text-[0.9375rem] font-semibold transition-[background-color,border-color,color,filter,transform] motion-safe:enabled:active:scale-[0.98] disabled:cursor-not-allowed ${styles} ${full ? "w-full" : ""} ${className}`;
+  const size = compact ? "min-h-11 rounded-xl px-3 text-sm" : "min-h-12 rounded-2xl px-5 text-[0.9375rem]";
+  return `inline-flex items-center justify-center gap-2 text-center font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand transition-[background-color,border-color,color,filter,transform] motion-safe:enabled:active:scale-[0.98] disabled:cursor-not-allowed ${size} ${styles} ${full ? "w-full" : ""} ${className}`;
 }
 
-export function Button({ variant, full, className, ...rest }: ComponentProps<"button"> & ButtonStyle) {
-  return <button type="button" className={buttonClass({ variant, full, className })} {...rest} />;
+export function Button({ variant, full, compact, className, ...rest }: ComponentProps<"button"> & ButtonStyle) {
+  return <button type="button" className={buttonClass({ variant, full, compact, className })} {...rest} />;
 }
 
-export function ButtonLink({ variant, full, className, ...rest }: ComponentProps<typeof AppLink> & ButtonStyle) {
-  return <AppLink className={buttonClass({ variant, full, className })} {...rest} />;
+export function ButtonLink({ variant, full, compact, className, ...rest }: ComponentProps<typeof AppLink> & ButtonStyle) {
+  return <AppLink className={buttonClass({ variant, full, compact, className })} {...rest} />;
 }
 
 export function Chip({
@@ -89,10 +91,10 @@ export function Chip({
     <button
       type="button"
       aria-pressed={selected}
-      className={`min-h-12 rounded-full border px-4 text-sm font-medium transition ${
+      className={`min-h-12 rounded-full border-2 px-4 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
         selected
           ? "border-action bg-action text-action-ink font-semibold"
-          : "border-border bg-surface-2 text-ink hover:border-border-strong"
+          : "border-control-border bg-surface text-ink hover:border-brand hover:bg-brand-soft"
       } ${className}`}
       {...rest}
     >

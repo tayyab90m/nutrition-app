@@ -277,7 +277,12 @@ export function AccountSync({ children }: { children: ReactNode }) {
       if (suppressChanges.current || JSON.stringify(accountStateOf(next)) === JSON.stringify(accountStateOf(previous))) return;
       pending.current = true;
       const current = marker.current ?? readMarker();
-      if (current) writeMarker({ ...current, pending: true });
+      if (current) {
+        const baseline = current.baseline ?? (!current.pending ? accountStateOf(previous) : undefined);
+        const updated = { ...current, pending: true, baseline };
+        writeMarker(updated);
+        if (!marker.current) marker.current = updated;
+      }
       schedule();
     });
     const reloadSaved = () => { void refreshCleanCopy(); };
@@ -352,7 +357,25 @@ export function AccountSync({ children }: { children: ReactNode }) {
   const personalPage = path === "/me" || path === "/meals" || path === "/progress" || path === "/scan";
   if (personalPage && (!hydrated || status === "checking")) return <LoadingScreen />;
 
-  return <EmailContext.Provider value={settings}>{children}</EmailContext.Provider>;
+  const showSyncNotice = linkedOnDevice && (path === "/" || path === "/meals" || path === "/progress") &&
+    (status === "recovery" || status === "offline" || status === "conflict");
+  return (
+    <EmailContext.Provider value={settings}>
+      {showSyncNotice ? (
+        <section aria-label="Account sync" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-border bg-brand-soft px-4 py-3">
+          <p role="status" className="text-sm text-ink">
+            {status === "recovery"
+              ? "Reconnect to sync this device. Your dashboard is showing the copy saved on this device."
+              : "Sync is paused. Your latest changes may only be visible on this device."}
+          </p>
+          {status === "recovery"
+            ? <ButtonLink href="/recover" variant="secondary" compact>Reconnect saved plan</ButtonLink>
+            : <ButtonLink href="/me" variant="secondary" compact>Check sync status</ButtonLink>}
+        </section>
+      ) : null}
+      {children}
+    </EmailContext.Provider>
+  );
 }
 
 export function EmailForm() {

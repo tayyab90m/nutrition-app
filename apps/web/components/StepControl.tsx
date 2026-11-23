@@ -31,6 +31,7 @@ export function StepControl({
         <TextControl
           input={input}
           initial={typeof initial === "string" ? initial : ""}
+          submitLabel={submitLabel}
           onSubmit={onSubmit}
         />
       );
@@ -226,10 +227,12 @@ function CountryControl({
 function TextControl({
   input,
   initial,
+  submitLabel,
   onSubmit,
 }: {
   input: Extract<StepInput, { kind: "text" }>;
   initial: string;
+  submitLabel: string;
   onSubmit: (value: AnswerValue) => void;
 }) {
   const [value, setValue] = useState(initial);
@@ -250,7 +253,7 @@ function TextControl({
         className="min-h-12 min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 text-base outline-none placeholder:text-ink-faint focus:border-brand"
         aria-label={input.placeholder}
       />
-      <Button type="submit">Next</Button>
+      <Button type="submit">{submitLabel}</Button>
     </form>
   );
 }

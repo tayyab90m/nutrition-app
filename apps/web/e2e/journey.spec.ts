@@ -362,8 +362,12 @@ test.describe("dashboard sync", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.getByRole("link", { name: "Open saved plan" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save email" })).toHaveCount(0);
+    await page.goto("/");
+    const syncNotice = page.getByRole("region", { name: "Account sync" });
+    await expect(syncNotice.getByRole("link", { name: "Reconnect saved plan" })).toHaveAttribute("href", "/recover");
 
     network = "recoverable";
+    await page.goto("/me");
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue(user.email);
     await expect(page.getByText("Your meal plan and progress are synced to this email.")).toBeVisible();

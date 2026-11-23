@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 
 test.skip(!process.env.NUTRIFREE_TEST_SYNC, "Requires the local API and test database");
+test.use({ serviceWorkers: "block" });
 
 test("syncs progress and offers email recovery on a new browser", async ({ page, browser, baseURL }) => {
   const email = `sync-${crypto.randomUUID()}@nutrifree.test`;
@@ -104,6 +105,30 @@ test("syncs progress and offers email recovery on a new browser", async ({ page,
       await expect(other.getByRole("button", { name: "Lunch logged" })).toBeDisabled();
       await expect(other.getByRole("button", { name: "Dinner logged" })).toBeDisabled();
       await expect(page.getByRole("button", { name: "Dinner logged" })).toBeDisabled({ timeout: 20_000 });
+
+      await other.goto("/");
+      const blockSession = (route: Route) => route.fulfill({ status: 401 });
+      await page.route("**/api/nutrifree/auth/me", blockSession);
+      await page.route("**/api/nutrifree/auth/refresh", blockSession);
+      await page.goto("/me");
+      await expect(page.getByRole("link", { name: "Open saved plan" })).toBeVisible();
+      await page.getByRole("button", { name: "Change name" }).click();
+      await page.getByRole("textbox", { name: "Your name" }).fill("Updated Sync Test");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.unroute("**/api/nutrifree/auth/me", blockSession);
+      await page.unroute("**/api/nutrifree/auth/refresh", blockSession);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect.poll(async () => {
+        const response = await page.request.get("/api/nutrifree/sync");
+        return (await response.json()).state?.answers.name;
+      }).toBe("Updated Sync Test");
+      await other.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(other.getByRole("heading", { name: /Updated Sync Test/ })).toBeVisible();
+      await page.goto("/");
+      const calorieRing = /kilocalories eaten/;
+      const calories = await page.getByRole("img", { name: calorieRing }).getAttribute("aria-label");
+      expect(calories).toMatch(calorieRing);
+      await expect(other.getByRole("img", { name: calories! })).toBeVisible();
     }
     await page.evaluate(() => {
       localStorage.removeItem("nutrifree-v1");

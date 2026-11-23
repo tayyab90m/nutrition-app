@@ -26,6 +26,7 @@ export const metadata: Metadata = {
   robots: previewDeployment ? { index: false, follow: true } : undefined,
   applicationName: "NutriFree",
   manifest: "/manifest.webmanifest",
+  other: { "apple-mobile-web-app-capable": "yes" },
   appleWebApp: {
     capable: true,
     title: "NutriFree",

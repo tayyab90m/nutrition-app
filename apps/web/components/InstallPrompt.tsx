@@ -15,9 +15,13 @@ const DISMISSED_KEY = "nutrifree-install-dismissed";
  */
 export function InstallPrompt() {
   const [event, setEvent] = useState<BeforeInstallPromptEvent | null>(null);
-  const [visible, setVisible] = useState(false);
+  const [appleDevice, setAppleDevice] = useState(false);
+  const [showInstructions, setShowInstructions] = useState(false);
 
   useEffect(() => {
+    const browser = navigator as Navigator & { standalone?: boolean };
+    if (browser.standalone || window.matchMedia("(display-mode: standalone)").matches) return;
+
     let dismissed = false;
     try {
       dismissed = localStorage.getItem(DISMISSED_KEY) === "1";
@@ -26,19 +30,23 @@ export function InstallPrompt() {
     }
     if (dismissed) return;
 
+    setAppleDevice(/iPhone|iPad|iPod/.test(browser.userAgent) ||
+      (browser.platform === "MacIntel" && browser.maxTouchPoints > 1));
+
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setEvent(e as BeforeInstallPromptEvent);
-      setVisible(true);
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);
   }, []);
 
-  if (!visible || !event) return null;
+  if (!event && !appleDevice) return null;
 
   const close = () => {
-    setVisible(false);
+    setEvent(null);
+    setAppleDevice(false);
+    setShowInstructions(false);
     try {
       localStorage.setItem(DISMISSED_KEY, "1");
     } catch {
@@ -49,7 +57,7 @@ export function InstallPrompt() {
   return (
     // Clears the bottom bar on phones; on desktop there is no bar to clear.
     <div className="fixed inset-x-0 bottom-20 z-50 px-4 lg:bottom-6">
-      <div className="rise mx-auto flex w-full max-w-screen-sm items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-lg">
+      <div className="rise mx-auto flex w-full max-w-screen-sm flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-lg">
         <div className="flex-1 text-sm">
           <p className="font-semibold">Keep NutriFree on your home screen</p>
           <p className="text-ink-soft">Works offline. No app store, no cost.</p>
@@ -57,13 +65,20 @@ export function InstallPrompt() {
         <button
           type="button"
           onClick={async () => {
-            await event.prompt();
-            await event.userChoice;
-            close();
+            if (!event) {
+              setShowInstructions((shown) => !shown);
+              return;
+            }
+            try {
+              await event.prompt();
+              await event.userChoice;
+            } finally {
+              close();
+            }
           }}
           className="rounded-xl bg-brand px-3 py-2 text-sm font-semibold text-brand-ink"
         >
-          Install
+          {event ? "Install" : "How to install"}
         </button>
         <button
           type="button"
@@ -73,6 +88,12 @@ export function InstallPrompt() {
         >
           ✕
         </button>
+        {showInstructions ? (
+          <p className="basis-full text-sm text-ink-soft">
+            In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown.
+            Add NutriFree, then launch it from your Home Screen.
+          </p>
+        ) : null}
       </div>
     </div>
   );

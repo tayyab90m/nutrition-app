@@ -240,19 +240,35 @@ test("serves a previously visited guide offline", async ({ page, context }) => {
 
 test("opens the coach and meal planner offline after one online visit", async ({ page, context }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Free meal planner and nutrition coach" })).toBeVisible();
+  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute("content", "yes");
   const response = await page.request.get("/manifest.webmanifest");
   expect(response.ok()).toBe(true);
-  expect(await response.json()).toMatchObject({ start_url: "/", scope: "/", display: "standalone" });
+  expect(await response.json()).toMatchObject({ id: "/", start_url: "/", scope: "/", display: "standalone" });
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Free meal planner and nutrition coach" })).toBeVisible();
   await navigation(page).getByRole("link", { name: "Meals" }).click();
   await expect(page.getByText("No meals yet")).toBeVisible();
   await page.reload();
   await expect(page.getByText("No meals yet")).toBeVisible();
 });
+
+test("shows Apple install help in the browser and hides it after standalone launch", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "iPhone" });
+    Object.defineProperty(navigator, "standalone", { value: location.search === "?standalone" });
+  });
+  await page.goto("/learn");
+  await page.getByRole("button", { name: "How to install" }).click();
+  await expect(page.getByText(/Turn on Open as Web App/)).toBeVisible();
+
+  await page.goto("/learn?standalone");
+  await expect(page.getByRole("heading", { name: "Nutrition guides" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "How to install" })).toHaveCount(0);
+});
+
 
 
 test("shows a loading fallback until the browser session check finishes", async ({ page }) => {

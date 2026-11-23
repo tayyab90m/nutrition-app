@@ -41,7 +41,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   // One theme, so the browser chrome is one colour.
-  themeColor: "#f3f6ed",
+  themeColor: "#f8f4e9",
   colorScheme: "light",
   width: "device-width",
   initialScale: 1,

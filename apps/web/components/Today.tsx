@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useDerived } from "@/lib/derive";
 import { isPlannedMealLogged, todayIso, useTodayIso, useDraft, useStore } from "@/lib/store";
 import { moneyOf, TIER_LABEL } from "@/lib/tiers";
-import { LogFood } from "./LogFood";
+import { MealLogger } from "./MealLogger";
 import { CalorieRing, MacroBar } from "./Rings";
 import { NumbersCard } from "./NumbersCard";
 import { SafetyCard, SafetyNotes } from "./SafetyCard";
@@ -105,7 +105,7 @@ export function Today() {
     );
   }
 
-  const { targets, day } = derived;
+  const { targets, day, profile } = derived;
   if (!targets) {
     return (
       <Card className="text-center">
@@ -347,7 +347,7 @@ export function Today() {
       ) : null}
 
       <div className={`grid items-start gap-5 ${logs.length > 0 ? "lg:grid-cols-2" : ""}`}>
-        <LogFood />
+        <MealLogger region={draft.region} day={day} dietary={profile?.dietary} dailyCalories={targets.kcal} date={date} />
 
         {logs.length > 0 ? (
           <Card>

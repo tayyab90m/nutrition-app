@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 export interface Explanation {
   title: string;
   body: string;
+  source?: { label: string; href: string };
 }
 
 /**
@@ -49,6 +50,16 @@ export function ExplainSheet({
         <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-soft">
           {explanation?.body}
         </p>
+        {explanation?.source ? (
+          <a
+            href={explanation.source.href}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 inline-block text-sm font-semibold text-brand underline underline-offset-2"
+          >
+            {explanation.source.label}
+          </a>
+        ) : null}
         <button
           type="button"
           onClick={() => ref.current?.close()}

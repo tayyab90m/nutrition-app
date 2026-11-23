@@ -25,9 +25,9 @@ import {
   type Targets,
   type Tier,
 } from "@nutrifree/engine";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { profileOf, type Draft } from "./onboarding";
-import { useDraft, useLogsForDate, useStore, useTodayIso, type FoodLogEntry } from "./store";
+import { useDraft, useLogsForDate, useStore, useTodayIso, type AccountState, type FoodLogEntry, type MenuRecipes } from "./store";
 import { pricingRegionOf, TIERS } from "./tiers";
 
 export interface Derived {
@@ -62,6 +62,7 @@ export function derive(
     tier: Tier;
     date?: string;
     logs?: FoodLogEntry[];
+    previousMenus?: MenuRecipes;
   },
 ): Derived {
   const region = pricingRegionOf(draft.region);
@@ -127,7 +128,11 @@ export function derive(
 
   for (const tier of TIERS) {
     try {
-      days[tier] = solveDayPlan({ ...solveOptions, tier });
+      const avoidBySlot = { ...solveOptions.avoidBySlot };
+      for (const [slot, recipeId] of Object.entries(options.previousMenus?.[tier] ?? {})) {
+        avoidBySlot[slot] = [...(avoidBySlot[slot] ?? []), recipeId];
+      }
+      days[tier] = solveDayPlan({ ...solveOptions, avoidBySlot, tier });
     } catch (error) {
       lastProblem =
         error instanceof NoFeasiblePlanError
@@ -150,6 +155,15 @@ export function derive(
   return { ...shared, targets, days, day: days[selected] };
 }
 
+export function previousMenusForDate(
+  state: Pick<AccountState, "rotateMealsDaily" | "mealRotation">,
+  date: string,
+): MenuRecipes | undefined {
+  const rotation = state.mealRotation;
+  if (!state.rotateMealsDaily || !rotation || rotation.date > date) return undefined;
+  return rotation.date === date ? rotation.previous : rotation.current;
+}
+
 export function useDerived(): Derived {
   const draft = useDraft();
   const date = useTodayIso();
@@ -160,7 +174,11 @@ export function useDerived(): Derived {
   const dayNonce = useStore((s) => s.dayNonce);
   const tier = useStore((s) => s.tier);
 
-  return useMemo(
+  const previousMenus = useStore((s) => previousMenusForDate(s, date));
+  const rotateMealsDaily = useStore((s) => s.rotateMealsDaily);
+  const rememberDailyMenus = useStore((s) => s.rememberDailyMenus);
+
+  const derived = useMemo(
     () =>
       derive(draft, {
         seed,
@@ -170,7 +188,20 @@ export function useDerived(): Derived {
         dayNonce,
         recentBySlot,
         tier,
+        previousMenus,
       }),
-    [draft, date, logs, seed, excludedRecipeIds, dayNonce, recentBySlot, tier],
+    [draft, date, logs, seed, excludedRecipeIds, dayNonce, recentBySlot, tier, previousMenus],
   );
+
+  useEffect(() => {
+    if (!rotateMealsDaily || !derived.days) return;
+    const recipes: MenuRecipes = {};
+    for (const tier of TIERS) {
+      const plan = derived.days[tier];
+      if (plan) recipes[tier] = Object.fromEntries(plan.meals.map(({ slot, recipe }) => [slot, recipe.id]));
+    }
+    rememberDailyMenus(date, recipes);
+  }, [date, derived.days, rememberDailyMenus, rotateMealsDaily]);
+
+  return derived;
 }

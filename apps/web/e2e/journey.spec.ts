@@ -154,6 +154,7 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   await navigation(page).getByRole("link", { name: "Coach" }).click();
   await expect(page.getByRole("heading", { name: "Logged today" })).toBeVisible();
   await expect(page.getByText("Planned meal", { exact: false })).toBeVisible();
+  await page.getByText("Log an individual food", { exact: true }).click();
   await page.getByRole("searchbox", { name: "Search foods" }).fill("Banana");
   await page.getByRole("button", { name: /^Banana\b/ }).click();
   await page.getByLabel("Amount").fill("");
@@ -271,19 +272,101 @@ test("shows Apple install help in the browser and hides it after standalone laun
 
 
 
-test("shows a loading fallback until the browser session check finishes", async ({ page }) => {
-  let respond!: () => void;
-  const waiting = new Promise<void>((resolve) => { respond = resolve; });
-  await page.route("**/api/nutrifree/auth/me", async (route) => {
-    await waiting;
-    await route.fulfill({ json: { user: { id: "guest", kind: "guest", email: null } } });
+test.describe("dashboard sync", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("loads the saved dashboard, logs portions, explains BMI, and rotates the checked menu", async ({ page }) => {
+    const user = { id: "guest", kind: "guest", email: "rotation@nutrifree.test" };
+    let state = {
+      answers: {
+        name: "Rotation Test", region: "PK", goal: "maintain", sex: "male", age: 30,
+        height: 172, weight: 78, activity: "moderate", dietary: [], health: [],
+      },
+      region: "PK", seed: "web-tiers", dayNonce: 0, tier: "medium",
+      excludedRecipeIds: [], recentBySlot: {}, weighIns: [],
+      logs: [{
+        id: "past-lentils", date: "2026-11-22", label: "Lentils from yesterday", grams: 150,
+        kcal: 180, proteinG: 12, fatG: 2, carbsG: 28, source: "plan",
+        plannedMeal: { slot: "lunch", recipeId: "pk-daal-chawal" },
+      }],
+    };
+    let revision = 1;
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => { release = resolve; });
+    const syncStarted = page.waitForRequest((request) => request.method() === "GET" &&
+      request.url().endsWith("/api/nutrifree/sync"));
+
+    await page.clock.setFixedTime(new Date("2026-11-23T12:00:00Z"));
+    await page.route("**/api/nutrifree/auth/me", (route) => route.fulfill({ json: { user, csrfToken: "test-token" } }));
+    await page.route("**/api/nutrifree/sync", async (route) => {
+      if (route.request().method() === "GET") {
+        await waiting;
+        await route.fulfill({ json: { userId: user.id, revision, state } });
+        return;
+      }
+      const save = route.request().postDataJSON() as { state: typeof state };
+      state = save.state;
+      revision += 1;
+      await route.fulfill({ json: { revision } });
+    });
+    await page.goto("/");
+    await syncStarted;
+    const spinner = page.getByRole("status", { name: "Loading your NutriFree data" });
+    await expect(spinner).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Rotation Test/ })).toHaveCount(0);
+    release();
+    await expect(page.getByRole("heading", { name: /Rotation Test/ })).toBeVisible();
+    await expect(spinner).toHaveCount(0);
+
+    await page.getByText("Recently logged", { exact: true }).click();
+    await page.getByRole("button", { name: "Log Lentils from yesterday again" }).click();
+    await expect(page.getByRole("button", { name: "Remove Lentils from yesterday" })).toBeVisible();
+    await expect(page.getByText("150 g · 180 kcal · 12 g protein", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Show all meals" }).click();
+    const catalog = page.getByRole("list", { name: "Meal catalog" });
+    const recommended = catalog.getByRole("listitem").filter({ hasText: "Recommended for you" }).first();
+    const addMeal = recommended.getByRole("button", { name: /^Add / });
+    const mealName = (await addMeal.getAttribute("aria-label"))!.slice(4);
+    await addMeal.click();
+    await recommended.getByRole("spinbutton", { name: "Servings" }).fill("0.5");
+    await recommended.getByRole("button", { name: "Add to today" }).click();
+    await expect(page.getByRole("button", { name: `Remove ${mealName}`, exact: true })).toHaveCount(1);
+    await addMeal.click();
+    await recommended.getByRole("button", { name: "Add to today" }).click();
+    await expect(page.getByRole("button", { name: `Remove ${mealName}`, exact: true })).toHaveCount(2);
+    await fitsViewport(page);
+
+    await page.getByText("BMI", { exact: true }).click();
+    const explanation = page.getByRole("dialog");
+    await expect(explanation.getByRole("heading", { name: "What is BMI?" })).toBeVisible();
+    await expect(explanation.getByRole("link", { name: "About BMI · CDC" })).toBeVisible();
+    await explanation.getByRole("button", { name: "Got it" }).click();
+
+
+    await navigation(page).getByRole("link", { name: "Meals" }).click();
+    const groceries = page.locator("details").filter({ hasText: "Grocery checklist" });
+    await groceries.locator("summary").click();
+    const ingredient = groceries.getByRole("checkbox").first();
+    await ingredient.check();
+    await expect(ingredient).toBeChecked();
+    await page.reload();
+    await groceries.locator("summary").click();
+    await expect(ingredient).toBeChecked();
+    const rotation = page.getByRole("checkbox", { name: /Different meals each day/ });
+    await expect(rotation).not.toBeChecked();
+    const breakfast = page.locator("#breakfast").getByRole("heading", { level: 2 });
+    const firstDish = await breakfast.innerText();
+    const syncSave = page.waitForRequest((request) => request.method() === "PUT" &&
+      request.url().endsWith("/api/nutrifree/sync") && request.postDataJSON().state.mealRotation?.date === "2026-11-23");
+    await rotation.check();
+    await expect(breakfast).toHaveText(firstDish);
+    expect((await syncSave).postDataJSON().state.rotateMealsDaily).toBe(true);
+
+    await page.clock.setFixedTime(new Date("2026-11-24T12:00:00Z"));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(breakfast).not.toHaveText(firstDish);
+    await expect(rotation).toBeChecked();
+    await expect(ingredient).not.toBeChecked();
   });
-  await page.goto("/");
-  await expect(page.getByRole("status", { name: "Loading your NutriFree data" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toHaveCount(0);
-  respond();
-  await expect(page.getByRole("heading", { name: "Set up your meal plan" })).toBeVisible();
-  await page.getByRole("button", { name: "I already have a plan" }).click();
-  await expect(page.getByLabel("Saved plan email")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Load my plan" })).toBeVisible();
 });

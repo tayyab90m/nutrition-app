@@ -4,7 +4,7 @@ import { DEFAULT_REGION, guessRegion, recipeServingGrams } from "@nutrifree/data
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Goal, MealSlot, PlannedMeal, Tier } from "@nutrifree/engine";
+import { SLOT_SHARE, type Goal, type MealSlot, type PlannedMeal, type Tier } from "@nutrifree/engine";
 import {
   askedSteps,
   buildDraft,
@@ -12,7 +12,7 @@ import {
   type AnswerMap,
   type AnswerValue,
 } from "./onboarding";
-import { isTier, pricingRegionOf } from "./tiers";
+import { isTier, pricingRegionOf, TIERS } from "./tiers";
 
 export interface FoodLogEntry {
   id: string;
@@ -33,6 +33,14 @@ export interface WeighIn {
   weightKg: number;
 }
 
+export type MenuRecipes = Partial<Record<Tier, Partial<Record<MealSlot, string>>>>;
+
+interface MealRotation {
+  date: string;
+  current: MenuRecipes;
+  previous: MenuRecipes;
+}
+
 interface NutriState {
   answers: AnswerMap;
   region: string;
@@ -40,6 +48,9 @@ interface NutriState {
   seed: string;
   /** Bumped when the user asks for a different day's meals. */
   dayNonce: number;
+  rotateMealsDaily: boolean;
+  mealRotation: MealRotation | null;
+  shoppingChecklist: { scope: string; checked: string[] } | null;
   /** Which of the three priced plans is showing. */
   tier: Tier;
   logs: FoodLogEntry[];
@@ -65,6 +76,9 @@ interface NutriState {
   /** "Not this one" — rotate the slot on to the next dish. */
   swapSlot: (slot: MealSlot, recipeId: string) => void;
   reshuffleDay: () => void;
+  setRotateMealsDaily: (enabled: boolean) => void;
+  rememberDailyMenus: (date: string, recipes: MenuRecipes) => void;
+  checkShoppingItem: (scope: string, item: string, checked: boolean) => void;
   setTier: (tier: Tier) => void;
   clearExclusions: () => void;
   setHydrated: () => void;
@@ -72,9 +86,13 @@ interface NutriState {
 
 export function accountStateOf(state: Pick<NutriState,
   "answers" | "region" | "seed" | "dayNonce" | "tier" | "logs" | "weighIns" | "excludedRecipeIds" | "recentBySlot"
->) {
+> & Partial<Pick<NutriState, "rotateMealsDaily" | "mealRotation">>) {
   const { answers, region, seed, dayNonce, tier, logs, weighIns, excludedRecipeIds, recentBySlot } = state;
-  return { answers, region, seed, dayNonce, tier, logs, weighIns, excludedRecipeIds, recentBySlot };
+  return {
+    answers, region, seed, dayNonce, tier, logs, weighIns, excludedRecipeIds, recentBySlot,
+    rotateMealsDaily: state.rotateMealsDaily ?? false,
+    mealRotation: state.mealRotation ?? null,
+  };
 }
 
 export type AccountState = ReturnType<typeof accountStateOf>;
@@ -128,6 +146,9 @@ export const useStore = create<NutriState>()(
       region: DEFAULT_REGION,
       seed: newId(),
       dayNonce: 0,
+      rotateMealsDaily: false,
+      mealRotation: null,
+      shoppingChecklist: null,
       tier: "medium",
       recentBySlot: {},
       logs: [],
@@ -171,6 +192,9 @@ export const useStore = create<NutriState>()(
           recentBySlot: {},
           seed: newId(),
           dayNonce: 0,
+          rotateMealsDaily: false,
+          mealRotation: null,
+          shoppingChecklist: null,
           tier: "medium",
         }),
 
@@ -252,6 +276,34 @@ export const useStore = create<NutriState>()(
       clearExclusions: () => set({ excludedRecipeIds: [] }),
 
       reshuffleDay: () => set((state) => ({ dayNonce: state.dayNonce + 1 })),
+
+      setRotateMealsDaily: (enabled) =>
+        set((state) => state.rotateMealsDaily === enabled ? state : {
+          rotateMealsDaily: enabled,
+          mealRotation: null,
+        }),
+
+      rememberDailyMenus: (date, recipes) =>
+        set((state) => {
+          const saved = state.mealRotation;
+          if (!state.rotateMealsDaily || (saved && saved.date > date)) return state;
+          if (saved?.date === date && TIERS.every((tier) =>
+            (Object.keys(SLOT_SHARE) as MealSlot[]).every((slot) =>
+              saved.current[tier]?.[slot] === recipes[tier]?.[slot],
+            ),
+          )) return state;
+          const previous = saved?.date === date ? saved.previous : saved?.current ?? {};
+          return { mealRotation: { date, current: recipes, previous } };
+        }),
+
+      checkShoppingItem: (scope, item, checked) =>
+        set((state) => {
+          const list = state.shoppingChecklist;
+          const items = new Set(list?.scope === scope ? list.checked : []);
+          if (checked) items.add(item);
+          else items.delete(item);
+          return { shoppingChecklist: { scope, checked: [...items] } };
+        }),
 
       setTier: (tier) => set({ tier }),
 

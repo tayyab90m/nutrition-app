@@ -15,6 +15,12 @@ const BMI_LABEL: Record<string, string> = {
   "obese-3": "Well above a healthy range",
 };
 
+const BMI_SOURCE = { label: "About BMI · CDC", href: "https://www.cdc.gov/bmi/about/index.html" };
+const ENERGY_SOURCE = {
+  label: "About energy needs · NIDDK",
+  href: "https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner",
+};
+
 /** Daily targets and the measurements they are based on. */
 export function NumbersCard({ derived }: { derived: Derived }) {
   const [explaining, setExplaining] = useState<Explanation | null>(null);
@@ -55,7 +61,8 @@ export function NumbersCard({ derived }: { derived: Derived }) {
           <Button variant="secondary" onClick={() =>
             setExplaining({
               title: "Where these come from",
-              body: `${targets.explanations.bmr ?? ""} ${targets.explanations.tdee ?? ""} ${targets.explanations.kcal ?? ""}`,
+              body: `Resting burn estimates the energy your body uses at rest. Maintenance adds your usual activity. NutriFree then adjusts the estimate for your goal. ${targets.explanations.kcal ?? ""}`,
+              source: ENERGY_SOURCE,
             })
           }>
             Why these numbers?
@@ -64,8 +71,7 @@ export function NumbersCard({ derived }: { derived: Derived }) {
 
         {targets.flooredToMinimum ? (
           <p className="rounded-2xl border border-accent-border bg-accent-soft p-4 text-sm leading-relaxed">
-            I stopped at the calorie floor. Going lower would cost you muscle and
-            energy rather than fat.
+            Your target reached NutriFree’s minimum. The plan uses that minimum for your daily calorie estimate.
           </p>
         ) : null}
 
@@ -108,11 +114,20 @@ export function NumbersCard({ derived }: { derived: Derived }) {
                 ? "steady"
                 : `${targets.paceKgPerWeek.min}–${targets.paceKgPerWeek.max} kg / wk`
             }
+            onClick={() => setExplaining({
+              title: "Expected pace",
+              body: "This is an estimate of how your weight may change over time. Water, digestion, and changes in activity can move the scale from day to day. Look at the trend over several weeks.",
+            })}
           />
           {bmi !== undefined && bmiClass ? (
             <Row
               label="BMI"
               value={bmi.toFixed(1)}
+              onClick={() => setExplaining({
+                title: "What is BMI?",
+                body: "Body mass index compares weight with height. Divide weight in kilograms by height in metres squared. For example, 70 kg at 1.75 m gives a BMI of 22.9. BMI is one screening measure. Muscle, bone, and body fat all contribute to weight, so use it alongside other health information.",
+                source: BMI_SOURCE,
+              })}
               badge={
                 <Pill tone={bmiClass === "healthy" ? "brand" : "accent"}>
                   {BMI_LABEL[bmiClass] ?? bmiClass}
@@ -124,12 +139,21 @@ export function NumbersCard({ derived }: { derived: Derived }) {
             <Row
               label="Body fat, estimated"
               value={`${bodyFat.min}–${bodyFat.max}%`}
+              onClick={() => setExplaining({
+                title: "Estimated body fat",
+                body: "This range comes from an equation that uses BMI, age, and sex. It’s an estimate based on population data. Your body composition can differ from the estimate.",
+              })}
             />
           ) : null}
           {healthyWeight ? (
             <Row
-              label="Healthy weight"
+              label="BMI reference weight range"
               value={`${healthyWeight.min}–${healthyWeight.max} kg`}
+              onClick={() => setExplaining({
+                title: "BMI reference weight range",
+                body: "This range shows the weights at your height that correspond to a BMI of about 18.5 to 24.9. It’s a screening reference. Your personal weight goal also depends on your health history, body composition, and what you want to work toward.",
+                source: BMI_SOURCE,
+              })}
             />
           ) : null}
           <Row
@@ -140,7 +164,7 @@ export function NumbersCard({ derived }: { derived: Derived }) {
         </div>
 
         <p className="text-xs leading-relaxed text-ink-faint">
-          These estimates use your height, weight, age and activity. Check your progress over several weeks to see how the plan fits.
+          Tap a number to see how it’s estimated. Meal labels use your plan and nutrition targets. BMI is shown as a separate screening measure.
         </p>
       </Card>
 

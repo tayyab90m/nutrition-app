@@ -55,6 +55,10 @@ describe("profile, targets, plans, logs, foods, weigh-ins", () => {
       answers: { name: "Test guest", height: 175, goal: "maintain" },
       region: "PK", seed: "seed", dayNonce: 0, tier: "medium",
       recentBySlot: {}, excludedRecipeIds: [],
+      rotateMealsDaily: true,
+      mealRotation: {
+        date: "2026-11-20", current: { medium: { breakfast: "test-breakfast" } }, previous: {},
+      },
       weighIns: [{ date: "2026-11-20", weightKg: 75 }],
       logs: [{ id: "test-log", date: "2026-11-20", label: "Banana", grams: 100,
         kcal: 89, proteinG: 1.1, fatG: 0.3, carbsG: 22.8, source: "search" }],

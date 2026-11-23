@@ -1,61 +1,35 @@
 @import "tailwindcss";
 
-/*
- * Light-first green. A pale mint ground, white cards, one deep leaf green for
- * anything live or on target, amber for fat, blue for carbs.
- *
- * Every green here is darker than it looks in a mockup on purpose: the mints
- * that read well as a large wash fail WCAG AA as text, so the ground keeps the
- * light tint and the ink and accents are pulled down until they pass. Colours
- * that must be told apart differ in lightness as well as hue, so they survive
- * a colour-blind reader.
- *
- * Light only, on purpose. The reference this is built from is a light design,
- * and following the reader's system into a dark palette meant half of them
- * never saw the product's actual colour. There is no dark block to drift.
- */
+/* Teal and cream follow the NutriFree monogram. Macro colors stay distinct. */
 :root {
   color-scheme: light;
 
-  --c-bg: #f3f6ed;
-  --c-bg-glow: #e1edd5;
-  --c-surface: #ffffff;
-  --c-surface-2: #f0f5eb;
-  --c-surface-3: #ddebd0;
-  --c-border: #dce6d6;
-  --c-border-strong: #b7ccab;
+  --c-bg: #f8f4e9;
+  --c-bg-glow: #e0eee8;
+  --c-surface: #fffdf7;
+  --c-surface-2: #f2f1e7;
+  --c-surface-3: #dceae4;
+  --c-border: #d3e0da;
+  --c-border-strong: #a6bcb3;
 
-  --c-ink: #121a13;
-  --c-ink-soft: #4a5a47;
-  --c-ink-faint: #4f5d4b;
+  --c-ink: #142b29;
+  --c-ink-soft: #3a5551;
+  --c-ink-faint: #51645e;
 
-  /*
-   * The mockup's #4E9A2F is 3.9:1 on white and fails as text. Even #3c7a22
-   * only reached 4.0:1 behind the translucent bottom nav, which sits over the
-   * gradient rather than over pure white — so the brand is darker again, and
-   * measured there rather than against #fff.
-   */
-  --c-brand: #2f6b1b;
-  --c-brand-ink: #ffffff;
-  --c-brand-soft: #eaf5e1;
-  --c-brand-border: #cbe4b4;
+  --c-brand: #00494a;
+  --c-brand-ink: #fef2da;
+  --c-brand-soft: #e3f1eb;
+  --c-brand-border: #b3d4ca;
 
-  /*
-   * What you press, as opposed to what is on target. The reference puts its
-   * primary pills in near-black forest and saves green for data, which keeps
-   * "this is a button" and "this is good" from competing. Green alone did
-   * both here and the actions came out looking like status.
-   */
-  --c-action: #16241b;
-  --c-action-ink: #ffffff;
+  --c-action: #073f40;
+  --c-action-ink: #fef2da;
 
-  /* The one dark card on a light screen, for the thing you act on today. */
-  --c-feature: #16241b;
-  --c-feature-ink: #ffffff;
-  --c-feature-soft: #93a98c;
-  --c-feature-border: #253529;
-  --c-feature-accent: #8ccb5a;
-  --c-feature-accent-ink: #0f1a10;
+  --c-feature: #00494a;
+  --c-feature-ink: #fef2da;
+  --c-feature-soft: #c4dfd6;
+  --c-feature-border: #37706d;
+  --c-feature-accent: #a8ded3;
+  --c-feature-accent-ink: #082e2e;
 
   --c-accent: #8f5609;
   --c-accent-soft: #fbf2dc;
@@ -65,12 +39,12 @@
   --c-danger-soft: #fceceb;
   --c-danger-border: #f2c9c6;
 
-  --c-protein: #2f7d32;
+  --c-protein: #176960;
   --c-carbs: #1d6fb8;
   --c-fat: #8f5609;
 
-  --c-shadow: 0 1px 2px rgb(18 26 19 / 0.04), 0 16px 30px -24px rgb(18 26 19 / 0.28);
-  --c-thumb-glow: rgb(60 122 34 / 0.28);
+  --c-shadow: 0 1px 2px rgb(20 43 41 / 0.04), 0 16px 30px -24px rgb(20 43 41 / 0.28);
+  --c-thumb-glow: rgb(0 73 74 / 0.28);
 }
 
 @theme inline {
@@ -199,7 +173,7 @@ dialog.sheet {
 }
 
 dialog.sheet::backdrop {
-  background: rgb(18 26 19 / 0.45);
+  background: rgb(20 43 41 / 0.45);
 }
 
 dialog.sheet[open] {
@@ -263,12 +237,12 @@ input[type="range"]::-moz-range-thumb {
 
 .dashboard-hero {
   background:
-    radial-gradient(ellipse at 100% 0%, #dbeed0, transparent 70%),
-    linear-gradient(135deg, #fcfdf9, #eff6e9);
+    radial-gradient(ellipse at 100% 0%, #dceee8, transparent 70%),
+    linear-gradient(135deg, #fffdf7, #edf3e9);
 }
 
 .meal-feature {
-  background: radial-gradient(ellipse at 100% 0%, #314a31, transparent 72%), var(--c-feature);
+  background: radial-gradient(ellipse at 100% 0%, #126566, transparent 72%), var(--c-feature);
 }
 
 @media (prefers-reduced-motion: no-preference) {

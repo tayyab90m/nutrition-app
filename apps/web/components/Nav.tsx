@@ -27,7 +27,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 shadow-[0_-6px_24px_-16px_#18352240] backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 shadow-[0_-6px_24px_-16px_#142b2940] backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="relative isolate mx-auto grid w-full max-w-screen-sm grid-cols-5 px-1 py-1">
@@ -132,7 +132,7 @@ function Logo() {
       width={32}
       height={32}
       unoptimized
-      className="size-8 shrink-0"
+      className="size-8 shrink-0 rounded-xl"
     />
   );
 }

@@ -37,11 +37,15 @@ const answers = z.object({
   emailSetup: z.literal("skipped"),
 }).partial();
 
+const menuRecipes = z.record(tier, z.record(slot, id));
+
 const accountState = z.object({
   answers,
   region: z.string().length(2),
   seed: id,
   dayNonce: z.number().int().nonnegative(),
+  rotateMealsDaily: z.boolean().optional(),
+  mealRotation: z.object({ date, current: menuRecipes, previous: menuRecipes }).nullable().optional(),
   tier,
   excludedRecipeIds: z.array(id).max(1000),
   recentBySlot: z.record(slot, z.array(id).max(8)),

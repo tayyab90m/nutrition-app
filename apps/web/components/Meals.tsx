@@ -9,6 +9,7 @@ import { formatMealIngredient, platedPortions } from "@/lib/plated-portions";
 import { isPlannedMealLogged, useTodayIso, useDraft, useHydrated, useLogsForDate, useStore } from "@/lib/store";
 import { moneyOf, TIER_LABEL, TIERS } from "@/lib/tiers";
 import { SafetyCard } from "./SafetyCard";
+import { GroceryChecklist } from "./GroceryChecklist";
 import { Button, ButtonLink, Card, EmptyState, Eyebrow, SwapIcon } from "./ui";
 
 const SLOT_LABEL: Record<MealSlot, string> = {
@@ -19,7 +20,8 @@ const SLOT_LABEL: Record<MealSlot, string> = {
 };
 
 export function Meals() {
-  const logs = useLogsForDate(useTodayIso());
+  const date = useTodayIso();
+  const logs = useLogsForDate(date);
   const logPlannedMeal = useStore((state) => state.logPlannedMeal);
   const hydrated = useHydrated();
   const draft = useDraft();
@@ -27,6 +29,8 @@ export function Meals() {
   const swapSlot = useStore((s) => s.swapSlot);
   const excluded = useStore((s) => s.excludedRecipeIds);
   const clearExclusions = useStore((s) => s.clearExclusions);
+  const rotateMealsDaily = useStore((s) => s.rotateMealsDaily);
+  const setRotateMealsDaily = useStore((s) => s.setRotateMealsDaily);
   const reshuffleDay = useStore((s) => s.reshuffleDay);
   const setTier = useStore((s) => s.setTier);
   const hasPlan = hydrated && !!derived.day;
@@ -132,6 +136,19 @@ export function Meals() {
           );
         })}
       </div>
+      <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
+        <input
+          type="checkbox"
+          checked={rotateMealsDaily}
+          onChange={(event) => setRotateMealsDaily(event.target.checked)}
+          className="mt-0.5 size-5 shrink-0 accent-brand"
+        />
+        <span>
+          <span className="block font-medium">Different meals each day</span>
+          <span className="block text-sm text-ink-soft">Pick different recipes from your last menu where your food preferences allow.</span>
+        </span>
+      </label>
+
       <Card>
         <h2 className="font-display text-lg font-semibold">Water for the day</h2>
         <p className="mt-1 text-sm leading-relaxed text-ink-soft">
@@ -160,6 +177,8 @@ export function Meals() {
           {day.totals.kcal.toLocaleString()} kcal · {day.totals.proteinG} g
         </span>
       </div>
+
+      <GroceryChecklist items={day.shoppingList} date={date} />
 
       {day.meals.some((meal) => meal.recipe.currency !== day.currency) ? (
         <p className="text-sm text-ink-soft">The day’s cost excludes meals priced in another currency.</p>

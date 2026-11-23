@@ -7,7 +7,7 @@ import {
   AccountError, enrollEmail, restoreSession, syncRequest, updateLinkedEmail,
   type AccountUser, type CloudState,
 } from "@/lib/account-api";
-import { derive } from "@/lib/derive";
+import { derive, previousMenusForDate } from "@/lib/derive";
 import { buildDraft } from "@/lib/onboarding";
 import { AppLink } from "./AppLink";
 import { Button, Card } from "./ui";
@@ -50,13 +50,16 @@ export function useEmailSettings() {
 
 export function LoadingScreen() {
   return (
-    <section aria-label="Loading your NutriFree data" aria-busy="true" className="space-y-4" role="status">
-      <span className="sr-only">Loading your NutriFree data…</span>
-      <div aria-hidden="true" className="h-32 rounded-[1.75rem] border border-border bg-surface motion-safe:animate-pulse" />
-      <div aria-hidden="true" className="grid gap-4 md:grid-cols-2">
-        <div className="h-48 rounded-[1.375rem] border border-border bg-surface motion-safe:animate-pulse" />
-        <div className="h-48 rounded-[1.375rem] border border-border bg-surface motion-safe:animate-pulse" />
-      </div>
+    <section
+      role="status"
+      aria-label="Loading your NutriFree data"
+      className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-[1.375rem] border border-border bg-surface p-6 text-center"
+    >
+      <span
+        aria-hidden="true"
+        className="size-8 rounded-full border-2 border-brand-border border-t-brand motion-safe:animate-spin"
+      />
+      <p className="text-sm font-medium text-ink-soft">Loading your NutriFree data…</p>
     </section>
   );
 }
@@ -155,6 +158,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
           tier: state.tier,
           excludedRecipeIds: state.excludedRecipeIds,
           recentBySlot: state.recentBySlot,
+          previousMenus: previousMenusForDate(state, date),
           logs: state.logs.filter((log) => log.date === date),
         }).day;
         const result = await syncRequest<{ revision: number }>("/sync", "PUT", {

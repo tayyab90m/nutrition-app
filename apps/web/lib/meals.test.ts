@@ -93,7 +93,9 @@ describe("Meals planner", () => {
         ...derived,
         day: { ...day, meals: [{ ...meal, recipe, servings }] },
       });
-      const card = renderToStaticMarkup(createElement(Meals));
+      const html = renderToStaticMarkup(createElement(Meals));
+      const start = html.indexOf(`id="${meal.slot}"`);
+      const card = html.slice(start, html.indexOf("</section>", start));
       expect(card).toContain("How much to eat");
       for (const portion of portions) expect(card).toContain(`>${portion}</li>`);
       expect(card).not.toContain("Atta (wholemeal flour)");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recipesForCountry } from "@nutrifree/data";
-import { derive } from "./derive";
+import { derive, previousMenusForDate } from "./derive";
 import { askedSteps, buildDraft, nextStep, type AnswerMap, type Draft } from "./onboarding";
 import { useStore } from "./store";
 import { TIERS } from "./tiers";
@@ -62,6 +62,44 @@ describe("derive planner", () => {
       expect(tomorrow.day?.meals.find((entry) => entry.slot === meal.slot)?.recipe.region).toBe("JP");
     } finally {
       useStore.setState(state);
+    }
+  });
+
+  it("rotates each tier away from its last recipes and keeps the new menu stable that day", () => {
+    const saved = useStore.getState();
+    const dayOne = "2026-11-23";
+    const dayTwo = "2026-11-24";
+    const draft = { ...complete, dailyBudget: undefined };
+    try {
+      useStore.setState({ rotateMealsDaily: true, mealRotation: null });
+      const first = derive(draft, { ...options, date: dayOne });
+      const recipes = Object.fromEntries(TIERS.map((tier) => [
+        tier,
+        Object.fromEntries(first.days?.[tier]?.meals.map(({ slot, recipe }) => [slot, recipe.id]) ?? []),
+      ]));
+      useStore.getState().rememberDailyMenus(dayOne, recipes);
+
+      const previous = previousMenusForDate(useStore.getState(), dayTwo);
+      const rotated = derive(draft, { ...options, date: dayTwo, previousMenus: previous });
+      const newRecipes = Object.fromEntries(TIERS.map((tier) => [
+        tier,
+        Object.fromEntries(rotated.days?.[tier]?.meals.map(({ slot, recipe }) => [slot, recipe.id]) ?? []),
+      ]));
+      for (const tier of TIERS) {
+        expect(rotated.days?.[tier]?.meals).toHaveLength(4);
+        for (const { slot, recipe } of rotated.days?.[tier]?.meals ?? []) {
+          expect(recipes[tier]?.[slot]).toBeDefined();
+          expect(recipe.id).not.toBe(recipes[tier]?.[slot]);
+        }
+      }
+
+      useStore.getState().rememberDailyMenus(dayTwo, newRecipes);
+      expect(previousMenusForDate(useStore.getState(), dayTwo)).toBe(previous);
+      expect(derive(draft, { ...options, date: dayTwo, previousMenus: previous }).days).toEqual(rotated.days);
+      useStore.getState().setRotateMealsDaily(false);
+      expect(previousMenusForDate(useStore.getState(), dayTwo)).toBeUndefined();
+    } finally {
+      useStore.setState(saved);
     }
   });
 

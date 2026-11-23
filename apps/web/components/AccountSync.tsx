@@ -1,8 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { guessRegion } from "@nutrifree/data";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { accountStateOf, todayIso, useHydrated, useStore, type AccountState } from "@/lib/store";
+import { accountStateOf, todayIso, useHydrated, useIsOnboarded, useStore, type AccountState } from "@/lib/store";
 import {
   AccountError, enrollEmail, restoreSession, syncRequest, updateLinkedEmail,
   type AccountUser, type CloudState,
@@ -10,28 +11,42 @@ import {
 import { derive, previousMenusForDate } from "@/lib/derive";
 import { buildDraft } from "@/lib/onboarding";
 import { mergeAccount } from "@/lib/merge-account";
+import { isTier, pricingRegionOf } from "@/lib/tiers";
 import { Button, ButtonLink, Card } from "./ui";
 
-const ACCOUNT_KEY = "nutrifree-sync";
+const LINKED_KEY = "nutrifree-device-linked";
+const LEGACY_STATE_KEY = "nutrifree-v1";
+const LEGACY_SYNC_KEY = "nutrifree-sync";
 const EMAIL_TIP = "Attach your email to back up your meal plan and progress from this browser.";
 type SyncMarker = { userId: string; revision: number; pending: boolean; baseline?: AccountState };
 type SyncStatus = "checking" | "saving" | "saved" | "offline" | "conflict" | "recovery";
 
-function readMarker(): SyncMarker | null {
+function takeLegacyState() {
   try {
-    const value = JSON.parse(localStorage.getItem(ACCOUNT_KEY) ?? "null") as SyncMarker | null;
-    return value && typeof value.userId === "string" && Number.isInteger(value.revision) ? value : null;
+    const storedMarker = localStorage.getItem(LEGACY_SYNC_KEY);
+    const storedState = localStorage.getItem(LEGACY_STATE_KEY);
+    localStorage.removeItem(LEGACY_SYNC_KEY);
+    localStorage.removeItem(LEGACY_STATE_KEY);
+    const marker = JSON.parse(storedMarker ?? "null") as SyncMarker | null;
+    if (!marker || typeof marker.userId !== "string" || !Number.isInteger(marker.revision)) return null;
+    markLinkedDevice();
+    const legacy = marker.pending ? JSON.parse(storedState ?? "null") : null;
+    const state = legacy?.state as Partial<AccountState> | undefined;
+    if (state?.region && legacy.version === 1 && state.answers?.budget) {
+      const { currency } = pricingRegionOf(state.region);
+      if (currency === "SAR" || currency === "JPY") state.answers.budget = null;
+    }
+    return { marker, state };
   } catch {
     return null;
   }
 }
 
-function writeMarker(marker: SyncMarker) {
+function markLinkedDevice() {
   try {
-    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker));
+    localStorage.setItem(LINKED_KEY, "1");
   } catch {
-    const { userId, revision, pending } = marker;
-    localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ userId, revision, pending }));
+    // The API session works even when browser storage is blocked.
   }
 }
 
@@ -42,8 +57,8 @@ type EmailSettings = {
   busy: boolean;
   message: string;
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
-  loadSaved: () => void;
   changeEmail: (email: string) => Promise<void>;
+  reconnect: (account: AccountUser) => Promise<void>;
 };
 
 const EmailContext = createContext<EmailSettings | null>(null);
@@ -72,6 +87,7 @@ export function LoadingScreen() {
 
 export function AccountSync({ children }: { children: ReactNode }) {
   const hydrated = useHydrated();
+  const onboarded = useIsOnboarded();
 
   const path = usePathname();
   const [user, setUser] = useState<AccountUser>();
@@ -79,12 +95,50 @@ export function AccountSync({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SyncStatus>("checking");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [online, setOnline] = useState(true);
   const marker = useRef<SyncMarker | null>(null);
   const connected = useRef(false);
   const suppressChanges = useRef(false);
   const pending = useRef(false);
   const flush = useRef<(() => void) | undefined>(undefined);
   const refreshSaved = useRef<(() => void) | undefined>(undefined);
+  const restoreSaved = useRef<(() => void) | undefined>(undefined);
+
+  useEffect(() => {
+    if (useStore.getState().hydrated) return;
+    const legacy = takeLegacyState();
+    try {
+      setLinkedOnDevice(localStorage.getItem(LINKED_KEY) === "1");
+    } catch {
+      setLinkedOnDevice(Boolean(legacy?.marker));
+    }
+    if (legacy?.state) {
+      marker.current = legacy.marker;
+      pending.current = true;
+      useStore.setState(accountStateOf({
+        ...useStore.getState(),
+        ...legacy.state,
+        tier: isTier(legacy.state.tier) ? legacy.state.tier : useStore.getState().tier,
+      }));
+    } else {
+      useStore.setState({ region: guessRegion({
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        locale: navigator.language,
+      }) });
+    }
+    useStore.getState().setHydrated();
+  }, []);
+
+  useEffect(() => {
+    const updateConnection = () => setOnline(navigator.onLine);
+    updateConnection();
+    window.addEventListener("online", updateConnection);
+    window.addEventListener("offline", updateConnection);
+    return () => {
+      window.removeEventListener("online", updateConnection);
+      window.removeEventListener("offline", updateConnection);
+    };
+  }, []);
 
   const applySavedState = useCallback((state: AccountState | null) => {
     suppressChanges.current = true;
@@ -100,21 +154,23 @@ export function AccountSync({ children }: { children: ReactNode }) {
     connected.current = false;
     setUser(account);
     setLinkedOnDevice(true);
+    markLinkedDevice();
     const remote = await syncRequest<CloudState>("/sync");
     if (remote.userId !== account.id) throw new Error("The signed-in account changed. Sign in again.");
-    const previous = readMarker();
+    const previous = marker.current;
+    const hasPending = previous?.userId === account.id && pending.current;
 
     const keepLocal = !discardLocal &&
-      ((previous?.userId === account.id && (previous.pending || !remote.state)) ||
+      ((previous?.userId === account.id && (hasPending || !remote.state)) ||
         (importLocal && !previous && !remote.state));
     const baseline = remote.state ? accountStateOf(remote.state) : undefined;
-    if (keepLocal && baseline && previous?.pending && previous.revision !== remote.revision) {
-      applySavedState(mergeAccount(previous.baseline, accountStateOf(useStore.getState()), baseline));
+    if (keepLocal && baseline && hasPending && previous.revision !== remote.revision) {
+      const previousBaseline = previous.baseline ? accountStateOf(previous.baseline) : undefined;
+      applySavedState(mergeAccount(previousBaseline, accountStateOf(useStore.getState()), baseline));
     } else if (!keepLocal) {
       applySavedState(baseline ?? null);
     }
     marker.current = { userId: account.id, revision: remote.revision, pending: keepLocal, baseline };
-    writeMarker(marker.current);
     pending.current = keepLocal;
     connected.current = true;
     setStatus(keepLocal ? "saving" : "saved");
@@ -125,7 +181,6 @@ export function AccountSync({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     let cancelled = false;
     let restoring = false;
-    setLinkedOnDevice(Boolean(readMarker()));
     const restore = () => {
       if (connected.current || restoring) return;
       restoring = true;
@@ -133,7 +188,6 @@ export function AccountSync({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (!account.email) {
           setUser(undefined);
-          if (readMarker()) setLinkedOnDevice(true);
           setStatus("recovery");
           return;
         }
@@ -142,7 +196,6 @@ export function AccountSync({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (error instanceof AccountError && error.status === 401) {
           setUser(undefined);
-          if (readMarker()) setLinkedOnDevice(true);
           setStatus("recovery");
         } else {
           setStatus("offline");
@@ -152,12 +205,14 @@ export function AccountSync({ children }: { children: ReactNode }) {
     const restoreWhenVisible = () => {
       if (document.visibilityState === "visible") restore();
     };
+    restoreSaved.current = restore;
     restore();
     window.addEventListener("online", restore);
     window.addEventListener("focus", restore);
     document.addEventListener("visibilitychange", restoreWhenVisible);
     return () => {
       cancelled = true;
+      restoreSaved.current = undefined;
       window.removeEventListener("online", restore);
       window.removeEventListener("focus", restore);
       document.removeEventListener("visibilitychange", restoreWhenVisible);
@@ -182,7 +237,6 @@ export function AccountSync({ children }: { children: ReactNode }) {
       const baseline = accountStateOf(remote.state);
       applySavedState(mergeAccount(current.baseline, accountStateOf(useStore.getState()), baseline));
       marker.current = { userId: current.userId, revision: remote.revision, pending: true, baseline };
-      writeMarker(marker.current);
     }
 
     async function save() {
@@ -211,7 +265,6 @@ export function AccountSync({ children }: { children: ReactNode }) {
         });
         if (stopped || marker.current?.userId !== current.userId) return;
         marker.current = { ...current, revision: result.revision, pending: pending.current, baseline: state };
-        writeMarker(marker.current);
         setStatus(pending.current ? "saving" : "saved");
       } catch (error) {
         if (stopped) return;
@@ -251,17 +304,19 @@ export function AccountSync({ children }: { children: ReactNode }) {
           window.location.reload();
           return;
         }
+        setStatus("saved");
         if (!remote.state || remote.revision <= current.revision) return;
         const baseline = accountStateOf(remote.state);
         applySavedState(baseline);
         marker.current = { ...current, revision: remote.revision, pending: false, baseline };
-        writeMarker(marker.current);
       } catch (error) {
         if (stopped || marker.current !== current || pending.current || saving) return;
         if (error instanceof AccountError && error.status === 401) {
           connected.current = false;
           setUser(undefined);
           setStatus("recovery");
+        } else {
+          setStatus("offline");
         }
       } finally {
         refreshing = false;
@@ -276,16 +331,16 @@ export function AccountSync({ children }: { children: ReactNode }) {
     const unsubscribe = useStore.subscribe((next, previous) => {
       if (suppressChanges.current || JSON.stringify(accountStateOf(next)) === JSON.stringify(accountStateOf(previous))) return;
       pending.current = true;
-      const current = marker.current ?? readMarker();
-      if (current) {
-        const baseline = current.baseline ?? (!current.pending ? accountStateOf(previous) : undefined);
-        const updated = { ...current, pending: true, baseline };
-        writeMarker(updated);
-        if (!marker.current) marker.current = updated;
-      }
+      if (connected.current) setStatus("saving");
       schedule();
     });
     const reloadSaved = () => { void refreshCleanCopy(); };
+    const protectPendingChanges = (event: BeforeUnloadEvent) => {
+      if (!pending.current && !saving) return;
+      if (!marker.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
     const syncWhenVisible = () => {
       if (document.visibilityState !== "visible") return;
       if (pending.current) void save();
@@ -299,6 +354,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
     window.addEventListener("focus", reloadSaved);
     window.addEventListener("online", reloadSaved);
     window.addEventListener("online", schedule);
+    window.addEventListener("beforeunload", protectPendingChanges);
     return () => {
       stopped = true;
       clearTimeout(timer);
@@ -307,6 +363,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
       window.removeEventListener("online", schedule);
       window.removeEventListener("online", reloadSaved);
       window.removeEventListener("focus", reloadSaved);
+      window.removeEventListener("beforeunload", protectPendingChanges);
       document.removeEventListener("visibilitychange", syncWhenVisible);
       refreshSaved.current = undefined;
       flush.current = undefined;
@@ -325,9 +382,6 @@ export function AccountSync({ children }: { children: ReactNode }) {
     try {
       const account = await enrollEmail(email);
       enrolled = true;
-      if (!readMarker()) {
-        writeMarker({ userId: account.id, revision: 0, pending: true });
-      }
       await connect(account, true);
     } catch (error) {
       if (enrolled) {
@@ -350,28 +404,55 @@ export function AccountSync({ children }: { children: ReactNode }) {
   const settings = {
     user, linkedOnDevice, status, busy, message, submit,
     changeEmail: async (email: string) => { setUser(await updateLinkedEmail(email)); },
-    loadSaved: () => {
-      if (user) void connect(user, false, true).catch(() => setMessage("Couldn’t load the saved copy."));
+    reconnect: async (account: AccountUser) => {
+      try {
+        await connect(account, false);
+      } catch (error) {
+        setStatus(error instanceof AccountError && error.status === 401 ? "recovery" : "offline");
+      }
     },
   };
-  const personalPage = path === "/me" || path === "/meals" || path === "/progress" || path === "/scan";
-  if (personalPage && (!hydrated || status === "checking")) return <LoadingScreen />;
-
-  const showSyncNotice = linkedOnDevice && (path === "/" || path === "/meals" || path === "/progress") &&
-    (status === "recovery" || status === "offline" || status === "conflict");
+  const personalPage = path === "/" || path === "/me" || path === "/meals" || path === "/progress" || path === "/scan";
+  const reconnect = personalPage && status === "recovery" && (linkedOnDevice || onboarded);
+  const unavailable = !online || (personalPage && status === "offline");
+  const conflict = personalPage && status === "conflict";
+  if (unavailable || reconnect || conflict) {
+    return (
+      <Card className="space-y-3" role="region" aria-label="Account sync">
+        <h1 className="font-display text-xl font-semibold">
+          {unavailable ? "NutriFree needs a connection" : reconnect ? "Reconnect your saved plan" : "Your plan needs to sync"}
+        </h1>
+        <p className="text-sm text-ink-soft">
+          {unavailable
+            ? "Check your connection and try again to load your latest plan."
+            : reconnect
+              ? "Enter an email code to load the same plan and progress you use on your other devices."
+              : "We couldn’t reconcile this device with your saved plan."}
+        </p>
+        {unavailable ? (
+          <Button type="button" onClick={() => {
+            if (!navigator.onLine) return;
+            if (!connected.current) restoreSaved.current?.();
+            else if (pending.current) flush.current?.();
+            else refreshSaved.current?.();
+          }}>Try again</Button>
+        ) : reconnect ? (
+          <ButtonLink href="/recover">Reconnect saved plan</ButtonLink>
+        ) : (
+          <Button type="button" variant="secondary" onClick={() => {
+            if (user) void connect(user, false, true).catch(() => setStatus("offline"));
+          }}>
+            Discard local changes and load saved plan
+          </Button>
+        )}
+      </Card>
+    );
+  }
+  if (personalPage && path !== "/" && (!hydrated || status === "checking")) return <LoadingScreen />;
   return (
     <EmailContext.Provider value={settings}>
-      {showSyncNotice ? (
-        <section aria-label="Account sync" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-border bg-brand-soft px-4 py-3">
-          <p role="status" className="text-sm text-ink">
-            {status === "recovery"
-              ? "Reconnect to sync this device. Your dashboard is showing the copy saved on this device."
-              : "Sync is paused. Your latest changes may only be visible on this device."}
-          </p>
-          {status === "recovery"
-            ? <ButtonLink href="/recover" variant="secondary" compact>Reconnect saved plan</ButtonLink>
-            : <ButtonLink href="/me" variant="secondary" compact>Check sync status</ButtonLink>}
-        </section>
+      {linkedOnDevice && personalPage && path !== "/me" && status === "saving" ? (
+        <p aria-live="polite" className="mb-2 text-sm text-ink-soft">Saving your changes…</p>
       ) : null}
       {children}
     </EmailContext.Provider>
@@ -401,7 +482,7 @@ export function EmailForm() {
 }
 
 export function EmailSettingsCard() {
-  const { user, linkedOnDevice, status, loadSaved, changeEmail } = useEmailSettings();
+  const { user, linkedOnDevice, status, changeEmail } = useEmailSettings();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [emailError, setEmailError] = useState("");
@@ -431,10 +512,7 @@ export function EmailSettingsCard() {
               className="mt-1 block w-full rounded-xl border border-border bg-surface-2 p-3" />
           </label>
           <p className="text-sm text-ink-soft" role="status">
-            {status === "saved" ? "Your meal plan and progress are synced to this email."
-              : status === "conflict" ? "The server has a newer copy. Your changes are still on this device."
-                : status === "offline" ? "Changes are waiting to sync. Keep this tab open until you’re back online."
-                  : "Syncing your data…"}
+            {status === "saved" ? "Your meal plan and progress are synced to this email." : "Syncing your data…"}
           </p>
           {editing ? (
             <form onSubmit={saveEmail} className="space-y-3 pt-2">
@@ -450,16 +528,13 @@ export function EmailSettingsCard() {
           ) : (
             <Button variant="secondary" onClick={() => { setEmailError(""); setEditing(true); }}>Change email</Button>
           )}
-          {status === "conflict" ? (
-            <Button variant="secondary" onClick={loadSaved}>Discard local changes and load saved copy</Button>
-          ) : null}
         </div>
       ) : linkedOnDevice ? (
         <>
           <p className="text-sm text-ink-soft" role="status">
             {status === "recovery"
               ? "Your plan is linked. Enter a one-time code to reconnect this browser and resume syncing."
-              : "Your plan is linked. The saved copy is available on this device while we reconnect."}
+              : "Checking your saved plan…"}
           </p>
           {status === "recovery" ? <ButtonLink href="/recover" variant="secondary" compact>Open saved plan</ButtonLink> : null}
         </>

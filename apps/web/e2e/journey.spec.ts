@@ -110,6 +110,11 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   const loggedName = await recipe.textContent();
   await page.getByRole("button", { name: "Give me a different day" }).click();
   await expect(recipe).toHaveText(loggedName ?? "");
+  await expect.poll(async () => {
+    const response = await page.request.get("/api/nutrifree/sync");
+    return (await response.json()).state?.logs.some((log: { plannedMeal?: { slot: string } }) =>
+      log.plannedMeal?.slot === "breakfast");
+  }).toBe(true);
   const elapsed = await page.evaluate(() => Date.now());
   const nextDay = new Date(elapsed);
   nextDay.setDate(nextDay.getDate() + 1);
@@ -133,23 +138,20 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   await fitsViewport(page);
 
   await expect(page.getByText("Your meal plan and progress are synced to this email.")).toBeVisible();
-  await page.evaluate(() => {
-    const marker = localStorage.getItem("nutrifree-sync");
-    if (!marker) throw new Error("Expected sync metadata");
-    localStorage.setItem("nutrifree-sync", JSON.stringify({ ...JSON.parse(marker), pending: true }));
-    const raw = localStorage.getItem("nutrifree-v1");
-    if (!raw) throw new Error("Expected saved onboarding");
-    const persisted = JSON.parse(raw);
-    persisted.version = 1;
-    persisted.state.answers.budget = 600;
-    localStorage.setItem("nutrifree-v1", JSON.stringify(persisted));
-  });
+  const saved = await (await page.request.get("/api/nutrifree/sync")).json();
+  await page.evaluate(({ state, userId, revision }) => {
+    localStorage.setItem("nutrifree-sync", JSON.stringify({ userId, revision, pending: true }));
+    localStorage.setItem("nutrifree-v1", JSON.stringify({
+      version: 1, state: { ...state, answers: { ...state.answers, budget: 600 } },
+    }));
+  }, saved);
   await page.reload();
   await expect(budget.getByRole("button", { name: "Change daily food budget" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => {
-    const raw = localStorage.getItem("nutrifree-v1");
-    return raw && JSON.parse(raw).state.answers.budget;
-  })).toBeNull();
+  await expect(page.getByText("Your meal plan and progress are synced to this email.")).toBeVisible();
+  expect(await page.evaluate(() => [
+    localStorage.getItem("nutrifree-v1"), localStorage.getItem("nutrifree-sync"),
+  ])).toEqual([null, null]);
+  expect((await (await page.request.get("/api/nutrifree/sync")).json()).state.answers.budget).toBeNull();
 
   await navigation(page).getByRole("link", { name: "Coach" }).click();
   await expect(page.getByRole("heading", { name: "Logged today" })).toBeVisible();
@@ -178,6 +180,10 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   await weight.fill("78.4");
   await page.getByRole("button", { name: "Save today's weight" }).click();
   await expect(page.getByRole("status")).toHaveText("Saved today's weight.");
+  await expect.poll(async () => {
+    const response = await page.request.get("/api/nutrifree/sync");
+    return (await response.json()).state?.weighIns[0]?.weightKg;
+  }).toBe(78.4);
   await page.clock.setSystemTime(new Date("2026-11-19T12:00:00Z"));
   await page.reload();
   await weight.fill("78");
@@ -253,21 +259,7 @@ test("switches and releases the camera and supports continuing without it", asyn
   await fitsViewport(page);
 });
 
-test("serves a previously visited guide offline", async ({ page, context }) => {
-  await page.goto("/learn");
-  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-  const guide = page.getByRole("link", { name: /Eat well and maintain your weight/ });
-  await guide.click();
-  await expect(page.getByRole("heading", { name: "Eat well and maintain your weight" })).toBeVisible();
-  // Load the document itself once, so the service worker has an offline copy.
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Eat well and maintain your weight" })).toBeVisible();
-  await context.setOffline(true);
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Eat well and maintain your weight" })).toBeVisible();
-});
-
-test("opens the coach and meal planner offline after one online visit", async ({ page, context }) => {
+test("requires internet to open the installable coach", async ({ page, context }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Free meal planner and nutrition coach" })).toBeVisible();
   await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute("content", "yes");
@@ -276,12 +268,12 @@ test("opens the coach and meal planner offline after one online visit", async ({
   expect(await response.json()).toMatchObject({ id: "/", start_url: "/", scope: "/", display: "standalone" });
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await context.setOffline(true);
-  await page.reload();
+  await expect(page.getByRole("heading", { name: "NutriFree needs a connection" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Free meal planner and nutrition coach" })).toHaveCount(0);
+  await expect(page.reload()).rejects.toThrow();
+  await context.setOffline(false);
+  await page.goto("/");
   await expect(page.getByRole("heading", { name: "Free meal planner and nutrition coach" })).toBeVisible();
-  await navigation(page).getByRole("link", { name: "Meals" }).click();
-  await expect(page.getByText("No meals yet")).toBeVisible();
-  await page.reload();
-  await expect(page.getByText("No meals yet")).toBeVisible();
 });
 
 test("shows Apple install help in the browser and hides it after standalone launch", async ({ page }) => {
@@ -305,7 +297,7 @@ test("shows Apple install help in the browser and hides it after standalone laun
 test("shows Android install help without a native prompt", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { value: "Android" });
-    localStorage.setItem("nutrifree-install-dismissed", "1");
+    sessionStorage.setItem("nutrifree-install-dismissed", "1");
   });
   await page.goto("/learn");
   await page.getByRole("button", { name: "How to install" }).click();
@@ -328,7 +320,7 @@ test("shows Android install help without a native prompt", async ({ page }) => {
 test.describe("dashboard sync", () => {
   test.use({ serviceWorkers: "block" });
 
-  test("keeps the linked backup visible through a network failure and session renewal", async ({ page }) => {
+  test("requires reconnection instead of displaying cached account data", async ({ page }) => {
     const user = { id: "cached-user", kind: "guest", email: "linked@nutrifree.test" };
     let network: "down" | "expired" | "recoverable" = "down";
     await page.addInitScript((userId) => {
@@ -354,13 +346,13 @@ test.describe("dashboard sync", () => {
     }));
 
     await page.goto("/me");
-    await expect(page.getByRole("heading", { name: "Linked email" })).toBeVisible();
-    await expect(page.getByText(/saved copy is available on this device/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "NutriFree needs a connection" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your answers" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Save email" })).toHaveCount(0);
 
     network = "expired";
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(page.getByRole("link", { name: "Open saved plan" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Reconnect saved plan" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save email" })).toHaveCount(0);
     await page.goto("/");
     const syncNotice = page.getByRole("region", { name: "Account sync" });
@@ -471,8 +463,11 @@ test.describe("dashboard sync", () => {
     const groceries = page.locator("details").filter({ hasText: "Grocery checklist" });
     await groceries.locator("summary").click();
     const ingredient = groceries.getByRole("checkbox").first();
+    const checklistSaved = page.waitForResponse((response) => response.url().endsWith("/api/nutrifree/sync") &&
+      response.request().method() === "PUT" && response.ok());
     await ingredient.check();
     await expect(ingredient).toBeChecked();
+    await checklistSaved;
     await page.reload();
     await groceries.locator("summary").click();
     await expect(ingredient).toBeChecked();

@@ -1,9 +1,8 @@
 "use client";
 
-import { DEFAULT_REGION, guessRegion, recipeServingGrams } from "@nutrifree/data";
+import { DEFAULT_REGION, recipeServingGrams } from "@nutrifree/data";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import { SLOT_SHARE, type Goal, type MealSlot, type PlannedMeal, type Tier } from "@nutrifree/engine";
 import {
   askedSteps,
@@ -12,7 +11,7 @@ import {
   type AnswerMap,
   type AnswerValue,
 } from "./onboarding";
-import { isTier, pricingRegionOf, TIERS } from "./tiers";
+import { pricingRegionOf, TIERS } from "./tiers";
 
 export interface FoodLogEntry {
   id: string;
@@ -86,12 +85,13 @@ interface NutriState {
 
 export function accountStateOf(state: Pick<NutriState,
   "answers" | "region" | "seed" | "dayNonce" | "tier" | "logs" | "weighIns" | "excludedRecipeIds" | "recentBySlot"
-> & Partial<Pick<NutriState, "rotateMealsDaily" | "mealRotation">>) {
+> & Partial<Pick<NutriState, "rotateMealsDaily" | "mealRotation" | "shoppingChecklist">>) {
   const { answers, region, seed, dayNonce, tier, logs, weighIns, excludedRecipeIds, recentBySlot } = state;
   return {
     answers, region, seed, dayNonce, tier, logs, weighIns, excludedRecipeIds, recentBySlot,
     rotateMealsDaily: state.rotateMealsDaily ?? false,
     mealRotation: state.mealRotation ?? null,
+    shoppingChecklist: state.shoppingChecklist ?? null,
   };
 }
 
@@ -139,215 +139,176 @@ function newId(): string {
  */
 const MAX_RECENT_PER_SLOT = 8;
 
-export const useStore = create<NutriState>()(
-  persist(
-    (set) => ({
+export const useStore = create<NutriState>()((set) => ({
+  answers: {},
+  region: DEFAULT_REGION,
+  seed: newId(),
+  dayNonce: 0,
+  rotateMealsDaily: false,
+  mealRotation: null,
+  shoppingChecklist: null,
+  tier: "medium",
+  recentBySlot: {},
+  logs: [],
+  weighIns: [],
+  excludedRecipeIds: [],
+  hydrated: false,
+
+  answer: (stepId, value) =>
+    set((state) => {
+      const answers = { ...state.answers, [stepId]: value };
+      const region =
+        stepId === "region" && typeof value === "string" ? value : state.region;
+      if (
+        "budget" in answers &&
+        region !== state.region &&
+        pricingRegionOf(region).currency !== pricingRegionOf(state.region).currency
+      ) {
+        answers.budget = null;
+      }
+      return { answers, region };
+    }),
+
+  confirmMeasurements: (height, weight, goal) =>
+    set((state) => ({ answers: { ...state.answers, height, weight, ...(goal ? { goal } : {}) } })),
+
+  undoLast: () =>
+    set((state) => {
+      const last = askedSteps(state.answers, state.region).at(-1)?.step;
+      if (!last) return state;
+      const { [last.id]: _removed, ...rest } = state.answers;
+      void _removed;
+      return { answers: rest };
+    }),
+
+  resetOnboarding: () =>
+    set({
       answers: {},
-      region: DEFAULT_REGION,
+      logs: [],
+      weighIns: [],
+      excludedRecipeIds: [],
+      recentBySlot: {},
       seed: newId(),
       dayNonce: 0,
       rotateMealsDaily: false,
       mealRotation: null,
       shoppingChecklist: null,
       tier: "medium",
-      recentBySlot: {},
-      logs: [],
-      weighIns: [],
-      excludedRecipeIds: [],
-      hydrated: false,
-
-      answer: (stepId, value) =>
-        set((state) => {
-          const answers = { ...state.answers, [stepId]: value };
-          const region =
-            stepId === "region" && typeof value === "string" ? value : state.region;
-          if (
-            "budget" in answers &&
-            region !== state.region &&
-            pricingRegionOf(region).currency !== pricingRegionOf(state.region).currency
-          ) {
-            answers.budget = null;
-          }
-          return { answers, region };
-        }),
-
-      confirmMeasurements: (height, weight, goal) =>
-        set((state) => ({ answers: { ...state.answers, height, weight, ...(goal ? { goal } : {}) } })),
-
-      undoLast: () =>
-        set((state) => {
-          const last = askedSteps(state.answers, state.region).at(-1)?.step;
-          if (!last) return state;
-          const { [last.id]: _removed, ...rest } = state.answers;
-          void _removed;
-          return { answers: rest };
-        }),
-
-      resetOnboarding: () =>
-        set({
-          answers: {},
-          logs: [],
-          weighIns: [],
-          excludedRecipeIds: [],
-          recentBySlot: {},
-          seed: newId(),
-          dayNonce: 0,
-          rotateMealsDaily: false,
-          mealRotation: null,
-          shoppingChecklist: null,
-          tier: "medium",
-        }),
-
-      addLog: (entry) =>
-        set((state) => ({
-          logs: [
-            ...state.logs,
-            { ...entry, id: newId(), date: entry.date ?? todayIso() },
-          ],
-        })),
-
-      logPlannedMeal: (meal) =>
-        set((state) => {
-          const date = todayIso();
-          if (isPlannedMealLogged(state.logs.filter((log) => log.date === date), meal)) return state;
-
-          return {
-            logs: [...state.logs, {
-              id: newId(),
-              date,
-              label: meal.recipe.name,
-              grams: Math.round(recipeServingGrams(meal.recipe) * meal.servings),
-              kcal: meal.kcal,
-              proteinG: meal.proteinG,
-              fatG: meal.fatG,
-              carbsG: meal.carbsG,
-              source: "plan",
-              plannedMeal: { slot: meal.slot, recipeId: meal.recipe.id, snapshot: meal },
-            }],
-          };
-        }),
-
-      removeLog: (id) =>
-        set((state) => ({ logs: state.logs.filter((l) => l.id !== id) })),
-
-      /**
-       * A weigh-in also becomes the profile weight. Without this the app kept
-       * telling people to "update your weight in Me and your plans will
-       * follow" — asking them to enter the same number twice, and quietly
-       * computing their targets from whatever they weighed at signup.
-       */
-      addWeighIn: (weightKg) =>
-        set((state) => {
-          const date = todayIso();
-          const others = state.weighIns.filter((w) => w.date !== date);
-          return {
-            weighIns: [...others, { date, weightKg }].sort((a, b) =>
-              a.date.localeCompare(b.date),
-            ),
-            answers: { ...state.answers, weight: weightKg },
-          };
-        }),
-
-      swapSlot: (slot, recipeId) =>
-        set((state) => {
-          const date = todayIso();
-          if (isPlannedMealLogged(state.logs.filter((log) => log.date === date), { slot })) return state;
-          const seen = state.recentBySlot[slot] ?? [];
-          if (seen[seen.length - 1] === recipeId) return state;
-          return {
-            recentBySlot: {
-              ...state.recentBySlot,
-              // Keep the trail bounded: the pool per slot is roughly a dozen
-              // dishes, so a longer memory would only ever empty the slot.
-              [slot]: [...seen.filter((id) => id !== recipeId), recipeId].slice(
-                -MAX_RECENT_PER_SLOT,
-              ),
-            },
-          };
-        }),
-
-      excludeRecipe: (recipeId) =>
-        set((state) =>
-          state.excludedRecipeIds.includes(recipeId)
-            ? state
-            : { excludedRecipeIds: [...state.excludedRecipeIds, recipeId] },
-        ),
-
-      clearExclusions: () => set({ excludedRecipeIds: [] }),
-
-      reshuffleDay: () => set((state) => ({ dayNonce: state.dayNonce + 1 })),
-
-      setRotateMealsDaily: (enabled) =>
-        set((state) => state.rotateMealsDaily === enabled ? state : {
-          rotateMealsDaily: enabled,
-          mealRotation: null,
-        }),
-
-      rememberDailyMenus: (date, recipes) =>
-        set((state) => {
-          const saved = state.mealRotation;
-          if (!state.rotateMealsDaily || (saved && saved.date > date)) return state;
-          if (saved?.date === date && TIERS.every((tier) =>
-            (Object.keys(SLOT_SHARE) as MealSlot[]).every((slot) =>
-              saved.current[tier]?.[slot] === recipes[tier]?.[slot],
-            ),
-          )) return state;
-          const previous = saved?.date === date ? saved.previous : saved?.current ?? {};
-          return { mealRotation: { date, current: recipes, previous } };
-        }),
-
-      checkShoppingItem: (scope, item, checked) =>
-        set((state) => {
-          const list = state.shoppingChecklist;
-          const items = new Set(list?.scope === scope ? list.checked : []);
-          if (checked) items.add(item);
-          else items.delete(item);
-          return { shoppingChecklist: { scope, checked: [...items] } };
-        }),
-
-      setTier: (tier) => set({ tier }),
-
-      setHydrated: () => set({ hydrated: true }),
     }),
-    {
-      name: "nutrifree-v1",
-      version: 2,
-      migrate: (persisted, version) => {
-        const saved = persisted as Partial<NutriState> | undefined;
-        if (version !== 1 || !saved?.region || !saved.answers?.budget) return saved ?? {};
-        const { currency } = pricingRegionOf(saved.region);
-        // These catalogs used PKR before Saudi and Japanese prices were added.
-        if (currency !== "SAR" && currency !== "JPY") return saved;
-        return { ...saved, answers: { ...saved.answers, budget: null } };
-      },
-      partialize: ({ hydrated: _h, ...rest }): Partial<NutriState> => {
-        void _h;
-        return rest;
-      },
-      merge: (persisted, current) => {
-        const saved = persisted as Partial<NutriState> | undefined;
-        return {
-          ...current,
-          ...saved,
-          recentBySlot: saved?.recentBySlot ?? current.recentBySlot,
-          tier: isTier(saved?.tier) ? saved.tier : current.tier,
-        };
-      },
-      onRehydrateStorage: () => (state) => {
-        // First run: guess the country from the browser before anything renders.
-        if (state && Object.keys(state.answers).length === 0) {
-          state.region = guessRegion({
-            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            locale: navigator.language,
-          });
-        }
-        state?.setHydrated();
-      },
-    },
-  ),
-);
 
-/** True once persisted state is in place; guards against hydration mismatch. */
+  addLog: (entry) =>
+    set((state) => ({
+      logs: [
+        ...state.logs,
+        { ...entry, id: newId(), date: entry.date ?? todayIso() },
+      ],
+    })),
+
+  logPlannedMeal: (meal) =>
+    set((state) => {
+      const date = todayIso();
+      if (isPlannedMealLogged(state.logs.filter((log) => log.date === date), meal)) return state;
+
+      return {
+        logs: [...state.logs, {
+          id: newId(),
+          date,
+          label: meal.recipe.name,
+          grams: Math.round(recipeServingGrams(meal.recipe) * meal.servings),
+          kcal: meal.kcal,
+          proteinG: meal.proteinG,
+          fatG: meal.fatG,
+          carbsG: meal.carbsG,
+          source: "plan",
+          plannedMeal: { slot: meal.slot, recipeId: meal.recipe.id, snapshot: meal },
+        }],
+      };
+    }),
+
+  removeLog: (id) =>
+    set((state) => ({ logs: state.logs.filter((l) => l.id !== id) })),
+
+  /**
+   * A weigh-in also becomes the profile weight. Without this the app kept
+   * telling people to "update your weight in Me and your plans will
+   * follow" — asking them to enter the same number twice, and quietly
+   * computing their targets from whatever they weighed at signup.
+   */
+  addWeighIn: (weightKg) =>
+    set((state) => {
+      const date = todayIso();
+      const others = state.weighIns.filter((w) => w.date !== date);
+      return {
+        weighIns: [...others, { date, weightKg }].sort((a, b) =>
+          a.date.localeCompare(b.date),
+        ),
+        answers: { ...state.answers, weight: weightKg },
+      };
+    }),
+
+  swapSlot: (slot, recipeId) =>
+    set((state) => {
+      const date = todayIso();
+      if (isPlannedMealLogged(state.logs.filter((log) => log.date === date), { slot })) return state;
+      const seen = state.recentBySlot[slot] ?? [];
+      if (seen[seen.length - 1] === recipeId) return state;
+      return {
+        recentBySlot: {
+          ...state.recentBySlot,
+          // Keep the trail bounded: the pool per slot is roughly a dozen
+          // dishes, so a longer memory would only ever empty the slot.
+          [slot]: [...seen.filter((id) => id !== recipeId), recipeId].slice(
+            -MAX_RECENT_PER_SLOT,
+          ),
+        },
+      };
+    }),
+
+  excludeRecipe: (recipeId) =>
+    set((state) =>
+      state.excludedRecipeIds.includes(recipeId)
+        ? state
+        : { excludedRecipeIds: [...state.excludedRecipeIds, recipeId] },
+    ),
+
+  clearExclusions: () => set({ excludedRecipeIds: [] }),
+
+  reshuffleDay: () => set((state) => ({ dayNonce: state.dayNonce + 1 })),
+
+  setRotateMealsDaily: (enabled) =>
+    set((state) => state.rotateMealsDaily === enabled ? state : {
+      rotateMealsDaily: enabled,
+      mealRotation: null,
+    }),
+
+  rememberDailyMenus: (date, recipes) =>
+    set((state) => {
+      const saved = state.mealRotation;
+      if (!state.rotateMealsDaily || (saved && saved.date > date)) return state;
+      if (saved?.date === date && TIERS.every((tier) =>
+        (Object.keys(SLOT_SHARE) as MealSlot[]).every((slot) =>
+          saved.current[tier]?.[slot] === recipes[tier]?.[slot],
+        ),
+      )) return state;
+      const previous = saved?.date === date ? saved.previous : saved?.current ?? {};
+      return { mealRotation: { date, current: recipes, previous } };
+    }),
+
+  checkShoppingItem: (scope, item, checked) =>
+    set((state) => {
+      const list = state.shoppingChecklist;
+      const items = new Set(list?.scope === scope ? list.checked : []);
+      if (checked) items.add(item);
+      else items.delete(item);
+      return { shoppingChecklist: { scope, checked: [...items] } };
+    }),
+
+  setTier: (tier) => set({ tier }),
+
+  setHydrated: () => set({ hydrated: true }),
+}));
+
+/** True once this browser is ready to load its account. */
 export function useHydrated(): boolean {
   return useStore((s) => s.hydrated);
 }

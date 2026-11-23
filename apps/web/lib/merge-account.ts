@@ -34,5 +34,15 @@ export function mergeAccount(base: AccountState | undefined, local: AccountState
   }
   merged.logs = mergeEntries(base?.logs ?? [], local.logs, remote.logs, (log) => log.id);
   merged.weighIns = mergeEntries(base?.weighIns ?? [], local.weighIns, remote.weighIns, (entry) => entry.date);
+  const localList = local.shoppingChecklist;
+  const remoteList = remote.shoppingChecklist;
+  if (localList && remoteList?.scope === localList.scope) {
+    const baseList = base?.shoppingChecklist;
+    merged.shoppingChecklist = {
+      scope: localList.scope,
+      checked: mergeEntries(baseList?.scope === localList.scope ? baseList.checked : [],
+        localList.checked, remoteList.checked, (item) => item),
+    };
+  }
   return merged;
 }

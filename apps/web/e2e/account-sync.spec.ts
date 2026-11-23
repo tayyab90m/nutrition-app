@@ -39,7 +39,7 @@ test("syncs progress and offers email recovery on a new browser", async ({ page,
   const breakfast = page.locator("#breakfast");
   const dish = await breakfast.getByRole("heading", { level: 2 }).textContent();
   await breakfast.getByRole("button", { name: "Log breakfast" }).click();
-  await page.goto("/progress");
+  await page.getByRole("link", { name: "Progress", exact: true }).click();
   await page.getByRole("spinbutton", { name: "Today's weight (kg)" }).fill("78.2");
   await page.getByRole("button", { name: "Save today's weight" }).click();
   await expect.poll(async () => {
@@ -107,14 +107,18 @@ test("syncs progress and offers email recovery on a new browser", async ({ page,
       await expect(page.getByRole("button", { name: "Dinner logged" })).toBeDisabled({ timeout: 20_000 });
 
       await other.goto("/");
+      await page.goto("/me");
+      await page.getByRole("button", { name: "Change name" }).click();
       const blockSession = (route: Route) => route.fulfill({ status: 401 });
+      const blockWrite = (route: Route) => route.request().method() === "PUT" ? blockSession(route) : route.continue();
       await page.route("**/api/nutrifree/auth/me", blockSession);
       await page.route("**/api/nutrifree/auth/refresh", blockSession);
-      await page.goto("/me");
-      await expect(page.getByRole("link", { name: "Open saved plan" })).toBeVisible();
-      await page.getByRole("button", { name: "Change name" }).click();
+      await page.route("**/api/nutrifree/sync", blockWrite);
       await page.getByRole("textbox", { name: "Your name" }).fill("Updated Sync Test");
       await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("link", { name: "Reconnect saved plan" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Your answers" })).toHaveCount(0);
+      await page.unroute("**/api/nutrifree/sync", blockWrite);
       await page.unroute("**/api/nutrifree/auth/me", blockSession);
       await page.unroute("**/api/nutrifree/auth/refresh", blockSession);
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -130,10 +134,7 @@ test("syncs progress and offers email recovery on a new browser", async ({ page,
       expect(calories).toMatch(calorieRing);
       await expect(other.getByRole("img", { name: calories! })).toBeVisible();
     }
-    await page.evaluate(() => {
-      localStorage.removeItem("nutrifree-v1");
-      localStorage.removeItem("nutrifree-sync");
-    });
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(["nutrifree-device-linked"]);
     const restored = page;
     await restored.goto("/");
     await expect(restored.getByRole("heading", { name: /Sync Test/ })).toBeVisible();

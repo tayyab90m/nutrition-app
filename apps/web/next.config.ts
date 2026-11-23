@@ -5,20 +5,12 @@ const withSerwist = withSerwistInit({
   swSrc: "app/sw.ts",
   swDest: "public/sw.js",
   reloadOnOnline: false,
-  // The coach must work offline after the first load (AGENTS.md).
+  exclude: [/.*/],
   disable: process.env.NODE_ENV === "development",
 });
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  webpack(config, { buildId, dev, webpack }) {
-    if (!dev) {
-      config.plugins.push(new webpack.DefinePlugin({
-        "self.__NUTRIFREE_BUILD_ID": JSON.stringify(buildId),
-      }));
-    }
-    return config;
-  },
   // The engine and data packages ship as TypeScript source.
   transpilePackages: ["@nutrifree/engine", "@nutrifree/data"],
   async rewrites() {

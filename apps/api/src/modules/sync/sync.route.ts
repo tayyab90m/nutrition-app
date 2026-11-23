@@ -46,6 +46,10 @@ const accountState = z.object({
   dayNonce: z.number().int().nonnegative(),
   rotateMealsDaily: z.boolean().optional(),
   mealRotation: z.object({ date, current: menuRecipes, previous: menuRecipes }).nullable().optional(),
+  shoppingChecklist: z.object({
+    scope: z.string().max(512),
+    checked: z.array(z.string().max(512)).max(1000),
+  }).nullable().optional(),
   tier,
   excludedRecipeIds: z.array(id).max(1000),
   recentBySlot: z.record(slot, z.array(id).max(8)),
@@ -95,6 +99,18 @@ export default async function syncRoutes(app: FastifyInstance) {
     const { revision, state, userId: expectedUser } = writeState.parse(request.body);
     if (userId !== expectedUser) throw new ConflictError("The signed-in account changed.", "account-changed");
     const nextRevision = revision + 1;
+    if (revision > 0 && state.shoppingChecklist === undefined) {
+      // A deployed client may still be open while the new version rolls out.
+      const existing = await app.prisma.accountState.findUnique({
+        where: { userId, revision },
+        select: { state: true },
+      });
+      const stored = existing?.state;
+      if (stored && typeof stored === "object" && "shoppingChecklist" in stored) {
+        const checklist = accountState.shape.shoppingChecklist.safeParse(stored.shoppingChecklist);
+        if (checklist.success) state.shoppingChecklist = checklist.data;
+      }
+    }
 
     const result = revision === 0
       ? await app.prisma.accountState.createMany({

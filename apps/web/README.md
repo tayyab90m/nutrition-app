@@ -1,6 +1,6 @@
 # NutriFree frontend
 
-The Next.js PWA runs onboarding, nutrition calculations, meal planning and logging on the device. The browser keeps an offline copy. Email is required as the second onboarding question. It creates a database record and a browser session. Me shows the email read-only until the user selects Change email. Onboarding answers, planning preferences, logged meal snapshots and weigh-ins sync to that record. Opening the app with an active session fetches the saved state from the API. On a new browser, choose I already have a plan and enter the one-time code sent to the linked email. This opens the dashboard and creates a device session for future visits.
+The Next.js PWA runs onboarding, nutrition calculations, meal planning and logging on the device. NutriFree requires an internet connection. Account data stays in the database, with an in-memory working copy for the active view. Email is required as the second onboarding question. It creates a database record and a browser session. Me shows the email read-only until the user selects Change email. Onboarding answers, planning preferences, grocery checklist, logged meal snapshots and weigh-ins sync to that record. Opening the app with an active session fetches the saved state from the API. On a new browser, choose I already have a plan and enter the one-time code sent to the linked email. This opens the dashboard and creates a device session for future visits.
 
 ## App flow
 
@@ -24,7 +24,7 @@ pnpm dev
 pnpm --filter @nutrifree/web test
 ```
 
-Open `http://localhost:3000`. To test offline behavior, stop the dev server and run a production build. Serwist registers the service worker in production and caches the core pages after one online visit. Use Lighthouse CI for performance, accessibility, best practices and SEO. The browser tests check the app manifest and offline navigation directly.
+Open `http://localhost:3000`. The production service worker supports the installable web app and fetches content from the network. Use Lighthouse CI for performance, accessibility, best practices and SEO. Browser tests check the app manifest, the connection screen and recovery directly.
 
 ```bash
 pnpm --filter @nutrifree/web build
@@ -65,7 +65,7 @@ In Vercel, connect `tayyab90m/nutrition-app`, set the root directory to `apps/we
 
 The default public origin is `https://www.nutrifreecoach.online`. Set `NUTRIFREE_SITE_URL` to override it for a different canonical host. This origin drives the canonical links, social previews and `/sitemap.xml`. The sitemap lists the homepage and nutrition guides. Preview deployments and personal app screens ask search engines to skip indexing them. Keep the Google Search Console ownership file in `public/` and submit `sitemap.xml` for the verified property.
 
-You can attach multiple custom domains to the same Vercel project. Use the primary origin for canonical links and the sitemap. For new aliases used only as entry points, configure a permanent redirect to the primary domain in Vercel. Browser sessions and offline caches are scoped to their original host, so a user switching hosts may need to recover their plan by email.
+You can attach multiple custom domains to the same Vercel project. Use the primary origin for canonical links and the sitemap. For new aliases used only as entry points, configure a permanent redirect to the primary domain in Vercel. Browser sessions are scoped to their original host, so a user switching hosts may need to recover their plan by email.
 
 See [architecture and project instructions](../../AGENTS.md).
 

@@ -1,11 +1,15 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEmailSettings } from "@/components/AccountSync";
 import { AppLink } from "@/components/AppLink";
 import { Button, Card } from "@/components/ui";
 import { AccountError, confirmRecoveryCode, requestRecoveryCode } from "@/lib/account-api";
 
 export default function RecoverPlan() {
+  const router = useRouter();
+  const { reconnect } = useEmailSettings();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -19,8 +23,9 @@ export default function RecoverPlan() {
     const data = new FormData(event.currentTarget);
     try {
       if (sent) {
-        await confirmRecoveryCode(email, String(data.get("code")));
-        window.location.replace("/");
+        const { user } = await confirmRecoveryCode(email, String(data.get("code")));
+        await reconnect(user);
+        router.replace("/");
         return;
       }
       await requestRecoveryCode(email);

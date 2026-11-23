@@ -22,7 +22,8 @@ export function InstallPrompt() {
     if (browser.standalone || window.matchMedia("(display-mode: standalone)").matches) return;
 
     try {
-      setDismissed(localStorage.getItem(DISMISSED_KEY) === "1");
+      setDismissed(sessionStorage.getItem(DISMISSED_KEY) === "1");
+      localStorage.removeItem(DISMISSED_KEY);
     } catch {
       // Install help also works when storage is unavailable.
     }
@@ -54,7 +55,7 @@ export function InstallPrompt() {
     setDismissed(true);
     setShowInstructions(false);
     try {
-      localStorage.setItem(DISMISSED_KEY, "1");
+      sessionStorage.setItem(DISMISSED_KEY, "1");
     } catch {
       // Nothing to do; it simply shows again next time.
     }
@@ -100,7 +101,6 @@ export function InstallPrompt() {
       <div className="rise mx-auto flex w-full max-w-screen-sm flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-lg">
         <div className="flex-1 text-sm">
           <p className="font-semibold">Keep NutriFree on your home screen</p>
-          <p className="text-ink-soft">Works offline. No app store, no cost.</p>
         </div>
         <Button type="button" onClick={install}>
           {event ? "Install" : "How to install"}

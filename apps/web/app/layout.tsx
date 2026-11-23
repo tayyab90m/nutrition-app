@@ -67,11 +67,11 @@ export default function RootLayout({
             <main className="mx-auto w-full max-w-screen-sm px-4 pb-28 pt-5 sm:max-w-2xl sm:px-6 lg:max-w-5xl lg:px-9 lg:pb-14 lg:pt-10 xl:max-w-6xl">
               <TopBar />
               <AccountSync>{children}</AccountSync>
+              <InstallPrompt />
             </main>
           </div>
         </div>
         <BottomNav />
-        <InstallPrompt />
       </body>
     </html>
   );

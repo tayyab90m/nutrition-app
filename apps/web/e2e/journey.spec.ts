@@ -292,10 +292,35 @@ test("shows Apple install help in the browser and hides it after standalone laun
   await page.goto("/learn");
   await page.getByRole("button", { name: "How to install" }).click();
   await expect(page.getByText(/Turn on Open as Web App/)).toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "How to install" }).click();
+  await expect(page.getByText(/Turn on Open as Web App/)).toBeVisible();
 
   await page.goto("/learn?standalone");
   await expect(page.getByRole("heading", { name: "Nutrition guides" })).toBeVisible();
   await expect(page.getByRole("button", { name: "How to install" })).toHaveCount(0);
+});
+
+test("shows Android install help without a native prompt", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "Android" });
+    localStorage.setItem("nutrifree-install-dismissed", "1");
+  });
+  await page.goto("/learn");
+  await page.getByRole("button", { name: "How to install" }).click();
+  await expect(page.getByText(/Install and create shortcut/)).toBeVisible();
+
+  await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    Object.assign(event, {
+      prompt: async () => {},
+      userChoice: Promise.resolve({ outcome: "accepted" }),
+    });
+    window.dispatchEvent(event);
+  });
+  await page.getByRole("button", { name: "Install NutriFree" }).click();
+  await expect(page.getByRole("button", { name: /install/i })).toHaveCount(0);
 });
 
 

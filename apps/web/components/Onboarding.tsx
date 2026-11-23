@@ -16,8 +16,8 @@ export function Onboarding() {
 
   const asked = askedSteps(answers, region);
   const current = nextStep(answers, region);
-  const { user, status } = useEmailSettings();
-  const askEmail = asked.length > 0 && !user;
+  const { user, linkedOnDevice, status } = useEmailSettings();
+  const askEmail = asked.length > 0 && !user && !linkedOnDevice;
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export function Onboarding() {
           Build a meal plan for your goals and grocery budget, with portions, meal costs, and a daily macro breakdown.
         </p>
       ) : null}
-      {asked.length === 0 && !user ? (
+      {asked.length === 0 && !user && !linkedOnDevice ? (
         <AppLink href="/recover" className="inline-block font-semibold text-brand">I already have a plan</AppLink>
       ) : null}
       {user && (status === "saved" || status === "saving") ? (

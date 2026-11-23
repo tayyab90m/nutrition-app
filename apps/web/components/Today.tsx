@@ -51,11 +51,11 @@ function proteinWeek(
   return { days, logged: logged.length, onTarget, average, peak };
 }
 
-function BigStat({ label, value }: { label: string; value: string }) {
+function BigStat({ label, value, className }: { label: string; value: string; className: string }) {
   return (
-    <div>
+    <div className={`min-w-0 rounded-xl px-2.5 py-3 sm:px-4 ${className}`}>
       <dt className="text-xs font-medium text-ink-faint">{label}</dt>
-      <dd className="tnum font-display mt-0.5 text-xl font-semibold leading-none sm:text-3xl">
+      <dd className="tnum font-display mt-0.5 text-[1.1rem] font-semibold leading-none sm:text-3xl">
         {value}
       </dd>
     </div>
@@ -138,16 +138,16 @@ export function Today() {
         <h1 className="font-display mt-2 text-3xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-5xl">
           {greeting}
         </h1>
-        <dl aria-label="Today at a glance" className="mt-5 grid max-w-lg grid-cols-3 gap-3 border-t border-border-strong/60 pt-4 sm:mt-6 sm:gap-6">
-          <BigStat label="Calories left" value={kcalLeft.toLocaleString()} />
-          <BigStat label="Protein left" value={`${proteinLeft} g`} />
-          <BigStat label={daysLogged === 1 ? "Day logged" : "Days logged"} value={String(daysLogged)} />
+        <dl aria-label="Today at a glance" className="mt-5 grid max-w-xl grid-cols-3 gap-2 sm:mt-6 sm:gap-3">
+          <BigStat label="Calories left" value={kcalLeft.toLocaleString()} className="bg-brand-soft" />
+          <BigStat label="Protein left" value={`${proteinLeft} g`} className="bg-[#e6eef6]" />
+          <BigStat label={daysLogged === 1 ? "Day logged" : "Days logged"} value={String(daysLogged)} className="bg-accent-soft" />
         </dl>
       </header>
 
-      <div className="grid gap-4 md:grid-cols-2 sm:gap-5">
+      <div className="dashboard-grid grid gap-4 md:grid-cols-2 sm:gap-5">
         {/* Today's ring and macro split. */}
-        <Card className="flex min-w-0 flex-col gap-4">
+        <Card className="dashboard-nutrition flex min-w-0 flex-col gap-4">
           <h2 className="font-display text-lg font-semibold">Nutrition today</h2>
           <div className="flex justify-center">
             <CalorieRing eaten={eaten.kcal} target={targets.kcal} />
@@ -248,7 +248,7 @@ export function Today() {
           </ButtonLink>
         </section>
         {/* The week's protein, from what was actually logged. */}
-        <Card className="flex min-w-0 flex-col gap-4 md:col-span-2">
+        <Card className="dashboard-trend flex min-w-0 flex-col gap-4 md:col-span-2">
           <div className="flex items-baseline justify-between gap-3">
             <SectionTitle>Protein</SectionTitle>
             <span className="text-xs text-ink-faint">last 7 days</span>

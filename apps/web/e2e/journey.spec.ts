@@ -275,6 +275,47 @@ test("shows Apple install help in the browser and hides it after standalone laun
 test.describe("dashboard sync", () => {
   test.use({ serviceWorkers: "block" });
 
+  test("keeps the linked backup visible through a network failure and session renewal", async ({ page }) => {
+    const user = { id: "cached-user", kind: "guest", email: "linked@nutrifree.test" };
+    let network: "down" | "expired" | "recoverable" = "down";
+    await page.addInitScript((userId) => {
+      localStorage.setItem("nutrifree-sync", JSON.stringify({ userId, revision: 1, pending: false }));
+    }, user.id);
+    await page.route("**/api/nutrifree/auth/me", (route) => route.fulfill({
+      status: network === "down" ? 503 : 401,
+    }));
+    await page.route("**/api/nutrifree/auth/csrf", (route) => route.fulfill({ json: { csrfToken: "fresh-token" } }));
+    await page.route("**/api/nutrifree/auth/refresh", (route) => {
+      if (network !== "recoverable") return route.fulfill({ status: 401 });
+      expect(route.request().headers()["x-csrf-token"]).toBe("fresh-token");
+      return route.fulfill({ json: { user } });
+    });
+    await page.route("**/api/nutrifree/sync", (route) => route.fulfill({
+      json: {
+        userId: user.id, revision: 1,
+        state: {
+          answers: {}, region: "PK", seed: "cached-seed", dayNonce: 0, tier: "medium",
+          excludedRecipeIds: [], recentBySlot: {}, logs: [], weighIns: [],
+        },
+      },
+    }));
+
+    await page.goto("/me");
+    await expect(page.getByRole("heading", { name: "Linked email" })).toBeVisible();
+    await expect(page.getByText(/saved copy is available on this device/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save email" })).toHaveCount(0);
+
+    network = "expired";
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.getByRole("link", { name: "Open saved plan" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save email" })).toHaveCount(0);
+
+    network = "recoverable";
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.getByLabel("Email", { exact: true })).toHaveValue(user.email);
+    await expect(page.getByText("Your meal plan and progress are synced to this email.")).toBeVisible();
+  });
+
   test("loads the saved dashboard, logs portions, explains BMI, and rotates the checked menu", async ({ page }) => {
     const user = { id: "guest", kind: "guest", email: "rotation@nutrifree.test" };
     let state = {
@@ -323,19 +364,26 @@ test.describe("dashboard sync", () => {
     await expect(page.getByRole("button", { name: "Remove Lentils from yesterday" })).toBeVisible();
     await expect(page.getByText("150 g · 180 kcal · 12 g protein", { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Show all meals" }).click();
-    const catalog = page.getByRole("list", { name: "Meal catalog" });
+    const launcher = page.getByRole("button", { name: "Show all meals" });
+    await launcher.click();
+    const picker = page.getByRole("dialog", { name: "Choose a meal" });
+    await expect(picker).toBeVisible();
+    const catalog = picker.getByRole("list", { name: "Meal catalog" });
     const recommended = catalog.getByRole("listitem").filter({ hasText: "Recommended for you" }).first();
     const addMeal = recommended.getByRole("button", { name: /^Add / });
     const mealName = (await addMeal.getAttribute("aria-label"))!.slice(4);
     await addMeal.click();
     await recommended.getByRole("spinbutton", { name: "Servings" }).fill("0.5");
     await recommended.getByRole("button", { name: "Add to today" }).click();
-    await expect(page.getByRole("button", { name: `Remove ${mealName}`, exact: true })).toHaveCount(1);
+    await expect(picker.getByRole("status")).toHaveText(`Added ${mealName} to today.`);
     await addMeal.click();
     await recommended.getByRole("button", { name: "Add to today" }).click();
-    await expect(page.getByRole("button", { name: `Remove ${mealName}`, exact: true })).toHaveCount(2);
+    await expect(picker).toBeVisible();
     await fitsViewport(page);
+    await page.keyboard.press("Escape");
+    await expect(picker).not.toBeVisible();
+    await expect(launcher).toBeFocused();
+    await expect(page.getByRole("button", { name: `Remove ${mealName}`, exact: true })).toHaveCount(2);
 
     await page.getByText("BMI", { exact: true }).click();
     const explanation = page.getByRole("dialog");

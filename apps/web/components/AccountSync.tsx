@@ -15,7 +15,7 @@ import { Button, Card } from "./ui";
 const ACCOUNT_KEY = "nutrifree-sync";
 const EMAIL_TIP = "Attach your email to back up your meal plan and progress from this browser.";
 type SyncMarker = { userId: string; revision: number; pending: boolean };
-type SyncStatus = "checking" | "ready" | "saving" | "saved" | "offline" | "conflict";
+type SyncStatus = "checking" | "saving" | "saved" | "offline" | "conflict" | "recovery";
 
 function readMarker(): SyncMarker | null {
   try {
@@ -32,6 +32,7 @@ function writeMarker(marker: SyncMarker) {
 
 type EmailSettings = {
   user?: AccountUser;
+  linkedOnDevice: boolean;
   status: SyncStatus;
   busy: boolean;
   message: string;
@@ -69,6 +70,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
 
   const path = usePathname();
   const [user, setUser] = useState<AccountUser>();
+  const [linkedOnDevice, setLinkedOnDevice] = useState(false);
   const [status, setStatus] = useState<SyncStatus>("checking");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -81,10 +83,11 @@ export function AccountSync({ children }: { children: ReactNode }) {
 
   async function connect(account: AccountUser, importLocal: boolean, discardLocal = false) {
     connected.current = false;
+    setUser(account);
+    setLinkedOnDevice(true);
     const remote = await syncRequest<CloudState>("/sync");
     if (remote.userId !== account.id) throw new Error("The signed-in account changed. Sign in again.");
     const previous = readMarker();
-    setUser(account);
 
     if (!discardLocal && previous?.userId === account.id && previous.pending && previous.revision !== remote.revision) {
       setStatus("conflict");
@@ -114,25 +117,38 @@ export function AccountSync({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hydrated) return;
     let cancelled = false;
+    let restoring = false;
+    setLinkedOnDevice(Boolean(readMarker()));
     const restore = () => {
-      if (connected.current) return;
+      if (connected.current || restoring) return;
+      restoring = true;
       void restoreSession().then(async (account) => {
         if (cancelled) return;
         if (!account.email) {
-          setStatus("ready");
+          setUser(undefined);
+          if (readMarker()) setLinkedOnDevice(true);
+          setStatus("recovery");
           return;
         }
         await connect(account, false);
       }).catch((error: unknown) => {
         if (cancelled) return;
-        setStatus(error instanceof AccountError && error.status === 401 ? "ready" : "offline");
-      });
+        if (error instanceof AccountError && error.status === 401) {
+          setUser(undefined);
+          if (readMarker()) setLinkedOnDevice(true);
+          setStatus("recovery");
+        } else {
+          setStatus("offline");
+        }
+      }).finally(() => { restoring = false; });
     };
     restore();
     window.addEventListener("online", restore);
+    window.addEventListener("focus", restore);
     return () => {
       cancelled = true;
       window.removeEventListener("online", restore);
+      window.removeEventListener("focus", restore);
     };
   }, [hydrated]);
 
@@ -178,8 +194,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
         } else if (error instanceof AccountError && error.status === 401) {
           connected.current = false;
           setUser(undefined);
-          setStatus("ready");
-          setMessage("This browser session expired. Your changes are still saved on this device.");
+          setStatus("recovery");
         } else {
           setStatus("offline");
           timer = setTimeout(() => { void save(); }, 10_000);
@@ -215,7 +230,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
         if (error instanceof AccountError && error.status === 401) {
           connected.current = false;
           setUser(undefined);
-          setStatus("ready");
+          setStatus("recovery");
         }
       }
     }
@@ -257,14 +272,23 @@ export function AccountSync({ children }: { children: ReactNode }) {
     const email = String(new FormData(event.currentTarget).get("email")).trim();
     setBusy(true);
     setMessage("");
+    let enrolled = false;
     try {
       const account = await enrollEmail(email);
+      enrolled = true;
       if (!readMarker()) {
         writeMarker({ userId: account.id, revision: 0, pending: true });
       }
       await connect(account, true);
     } catch (error) {
-      if (error instanceof AccountError && error.status === 409) {
+      if (enrolled) {
+        if (error instanceof AccountError && error.status === 401) {
+          setUser(undefined);
+          setStatus("recovery");
+        } else {
+          setStatus("offline");
+        }
+      } else if (error instanceof AccountError && error.status === 409) {
         setMessage("This email is already linked. Use Open saved plan to get an email code.");
       } else {
         setMessage(error instanceof AccountError ? error.message : "Couldn’t connect. Check your connection and try again.");
@@ -275,7 +299,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
   }
 
   const settings = {
-    user, status, busy, message, submit,
+    user, linkedOnDevice, status, busy, message, submit,
     changeEmail: async (email: string) => { setUser(await updateLinkedEmail(email)); },
     loadSaved: () => {
       if (user) void connect(user, false, true).catch(() => setMessage("Couldn’t load the saved copy."));
@@ -310,7 +334,7 @@ export function EmailForm() {
 }
 
 export function EmailSettingsCard() {
-  const { user, status, loadSaved, changeEmail } = useEmailSettings();
+  const { user, linkedOnDevice, status, loadSaved, changeEmail } = useEmailSettings();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [emailError, setEmailError] = useState("");
@@ -331,7 +355,7 @@ export function EmailSettingsCard() {
   }
   return (
     <Card className="space-y-3 border-brand-border/80 sm:px-6">
-      <h2 className="font-display text-lg font-semibold">{user ? "Linked email" : "Back up your progress"}</h2>
+      <h2 className="font-display text-lg font-semibold">{user || linkedOnDevice ? "Linked email" : "Back up your progress"}</h2>
       {user ? (
         <div className="space-y-1">
           <label className="block text-sm font-medium">
@@ -363,6 +387,15 @@ export function EmailSettingsCard() {
             <Button variant="secondary" onClick={loadSaved}>Discard local changes and load saved copy</Button>
           ) : null}
         </div>
+      ) : linkedOnDevice ? (
+        <>
+          <p className="text-sm text-ink-soft" role="status">
+            {status === "recovery"
+              ? "Your plan is linked. Enter a one-time code to reconnect this browser and resume syncing."
+              : "Your plan is linked. The saved copy is available on this device while we reconnect."}
+          </p>
+          {status === "recovery" ? <AppLink href="/recover" className="inline-block font-semibold text-brand">Open saved plan</AppLink> : null}
+        </>
       ) : <EmailForm />}
     </Card>
   );

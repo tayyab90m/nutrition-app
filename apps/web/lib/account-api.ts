@@ -52,6 +52,9 @@ function refreshSession() {
       } catch (error) {
         if (!(error instanceof AccountError) || error.status !== 401) throw error;
       }
+      // The cookie may have changed since another tab obtained our cached token.
+      // Get a token for the current cookie before attempting refresh.
+      csrfToken = undefined;
       return (await request<{ user: AccountUser }>("/auth/refresh", "POST", {})).user;
     };
     return navigator.locks ? navigator.locks.request("nutrifree-auth-refresh", renew) : renew();

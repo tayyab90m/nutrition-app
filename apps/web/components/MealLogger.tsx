@@ -2,7 +2,7 @@
 
 import { recipeServingGrams, recipesForCountry } from "@nutrifree/data";
 import { matchesDietary, SLOT_SHARE, type DayPlan, type DietaryRules, type Recipe } from "@nutrifree/engine";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useStore, type FoodLogEntry } from "@/lib/store";
 import { LogFood } from "./LogFood";
 import { Button, Card, Pill, SectionTitle } from "./ui";
@@ -16,7 +16,9 @@ export function MealLogger({
   dailyCalories: number;
   date: string;
 }) {
-  const listId = useId();
+  const dialogId = useId();
+  const titleId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string>();
@@ -44,26 +46,29 @@ export function MealLogger({
     .sort((a, b) => Number(recommended.has(b.id)) - Number(recommended.has(a.id)) ||
       a.name.localeCompare(b.name)) : [];
 
+  useEffect(() => {
+    if (open && !dialog.current?.open) dialog.current?.showModal();
+  }, [open]);
+
   function announce(name: string) {
     setAdded((previous) => ({ name, count: (previous?.count ?? 0) + 1 }));
   }
 
   return (
     <div className="min-w-0 space-y-3">
-      <Card>
+      <Card className="dashboard-logger">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <SectionTitle hint="Choose a meal and log the portion you ate.">Add meals</SectionTitle>
           <Button
             type="button"
-            aria-controls={listId}
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            variant={open ? "secondary" : "primary"}
+            aria-controls={dialogId}
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
           >
-            {open ? "Hide meal list" : "Show all meals"}
+            Show all meals
           </Button>
         </div>
-        {added ? <p key={added.count} role="status" className="text-sm text-brand">Added {added.name} to today.</p> : null}
+        {added && !open ? <p key={added.count} role="status" className="text-sm text-brand">Added {added.name} to today.</p> : null}
 
         {recent.length > 0 ? (
           <details className="mb-4 rounded-xl bg-surface-2">
@@ -90,75 +95,101 @@ export function MealLogger({
             </ul>
           </details>
         ) : null}
-
+      </Card>
+      <dialog
+        id={dialogId}
+        ref={dialog}
+        aria-labelledby={titleId}
+        className="meal-dialog"
+        onClose={() => { setOpen(false); setSelected(undefined); setQuery(""); }}
+        onClick={(event) => {
+          if (event.target === dialog.current) dialog.current?.close();
+        }}
+      >
         {open ? (
-          <div id={listId} className="space-y-3">
-            <label className="block text-sm font-medium">
-              Search meals
+          <div className="flex max-h-[85dvh] flex-col">
+            <header className="dashboard-hero space-y-3 border-b border-border p-4 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 id={titleId} className="font-display text-xl font-semibold">Choose a meal</h2>
+                  <p className="mt-1 text-sm text-ink-soft">Pick a dish and log the portion you ate.</p>
+                </div>
+                <Button type="button" variant="ghost" aria-label="Close meal catalog"
+                  className="min-w-12 px-0" onClick={() => dialog.current?.close()}>
+                  <span aria-hidden="true" className="text-xl">×</span>
+                </Button>
+              </div>
+              <label className="sr-only" htmlFor={`${dialogId}-search`}>Search meals</label>
               <input
+                id={`${dialogId}-search`}
                 type="search" value={query} onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search by dish or meal time"
-                className="mt-1 min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-base"
+                className="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-base"
               />
-            </label>
-            <p className="text-sm text-ink-soft">
-              Recommended dishes come from today’s plan. The other calorie labels compare one serving with its meal-time target.
-            </p>
-            {meals.length > 0 ? (
-              <ul aria-label="Meal catalog" className="max-h-[30rem] divide-y divide-border overflow-y-auto">
-                {meals.map((recipe) => {
-                  const fitsRules = matchesDietary(recipe, { ...dietary, excludedRecipeIds });
-                  const mealCalories = dailyCalories * Math.max(...recipe.slots.map((slot) => SLOT_SHARE[slot]));
-                  const isRecommended = fitsRules && recommended.has(recipe.id);
-                  const label = !fitsRules ? "Outside your food preferences" : isRecommended
-                    ? "Recommended for you"
-                    : recipe.perServing.kcal > mealCalories ? "Higher-energy serving" : "Within meal calorie target";
+              <p className="text-sm text-ink-soft">
+                Recommended dishes are on today’s plan. Calorie labels compare one serving with its meal-time target.
+              </p>
+              {added ? <p key={added.count} role="status" className="text-sm font-medium text-brand">Added {added.name} to today.</p> : null}
+            </header>
+            <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:px-6">
+              {meals.length > 0 ? (
+                <ul aria-label="Meal catalog" className="grid gap-2">
+                  {meals.map((recipe) => {
+                    const fitsRules = matchesDietary(recipe, { ...dietary, excludedRecipeIds });
+                    const mealCalories = dailyCalories * Math.max(...recipe.slots.map((slot) => SLOT_SHARE[slot]));
+                    const isRecommended = fitsRules && recommended.has(recipe.id);
+                    const higherEnergy = recipe.perServing.kcal > mealCalories;
+                    const label = !fitsRules ? "Outside your food preferences" : isRecommended
+                      ? "Recommended for you"
+                      : higherEnergy ? "Higher-energy serving" : "Within meal calorie target";
+                    const tone = !fitsRules ? "danger" : isRecommended ? "brand" : higherEnergy ? "accent" : "neutral";
 
-                  return (
-                    <li key={recipe.id} className="space-y-2 py-3">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <p className="font-medium [overflow-wrap:anywhere]">{recipe.name}</p>
-                          <Pill tone={isRecommended ? "brand" : "neutral"}>{label}</Pill>
-                          <p className="text-xs text-ink-soft">
-                            {recipe.perServing.kcal} kcal · {recipe.perServing.proteinG} g protein per serving
-                          </p>
+                    return (
+                      <li key={recipe.id} className="space-y-3 rounded-xl border border-border bg-surface px-3 py-3 transition-colors hover:border-brand-border sm:px-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <p className="font-medium [overflow-wrap:anywhere]">{recipe.name}</p>
+                            <Pill tone={tone}>{label}</Pill>
+                            <p className="text-xs text-ink-soft">
+                              {recipe.perServing.kcal} kcal · {recipe.perServing.proteinG} g protein per serving
+                            </p>
+                          </div>
+                          <Button
+                            type="button" variant="secondary" aria-label={`Add ${recipe.name}`} className="min-h-10 px-3"
+                            aria-expanded={selected === recipe.id}
+                            onClick={() => setSelected(selected === recipe.id ? undefined : recipe.id)}
+                          >
+                            Add
+                          </Button>
                         </div>
-                        <Button
-                          type="button" variant="secondary" aria-label={`Add ${recipe.name}`}
-                          aria-expanded={selected === recipe.id}
-                          onClick={() => setSelected(selected === recipe.id ? undefined : recipe.id)}
-                        >
-                          Add
-                        </Button>
-                      </div>
-                      {selected === recipe.id ? (
-                        <MealPortion
-                          recipe={recipe}
-                          onAdd={(servings) => {
-                            const per = recipe.perServing;
-                            addLog({
-                              label: recipe.name,
-                              grams: Math.round(recipeServingGrams(recipe) * servings),
-                              kcal: Math.round(per.kcal * servings),
-                              proteinG: Math.round(per.proteinG * servings * 10) / 10,
-                              fatG: Math.round(per.fatG * servings * 10) / 10,
-                              carbsG: Math.round(per.carbsG * servings * 10) / 10,
-                              source: "manual",
-                            });
-                            setSelected(undefined);
-                            announce(recipe.name);
-                          }}
-                        />
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <p className="text-sm text-ink-soft">No meals match your search.</p>}
+                        {selected === recipe.id ? (
+                          <MealPortion
+                            recipe={recipe}
+                            onAdd={(servings) => {
+                              const per = recipe.perServing;
+                              addLog({
+                                label: recipe.name,
+                                grams: Math.round(recipeServingGrams(recipe) * servings),
+                                kcal: Math.round(per.kcal * servings),
+                                proteinG: Math.round(per.proteinG * servings * 10) / 10,
+                                fatG: Math.round(per.fatG * servings * 10) / 10,
+                                carbsG: Math.round(per.carbsG * servings * 10) / 10,
+                                source: "manual",
+                              });
+                              setSelected(undefined);
+                              announce(recipe.name);
+                            }}
+                          />
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="text-sm text-ink-soft">No meals match your search.</p>}
+            </div>
           </div>
         ) : null}
-      </Card>
+      </dialog>
       <details className="rounded-2xl border border-border bg-surface">
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Log an individual food</summary>
         <LogFood />

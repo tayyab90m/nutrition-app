@@ -73,6 +73,37 @@ test("syncs progress and offers email recovery on a new browser", async ({ page,
       await expect(other.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
       await other.reload();
       await expect(other.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
+
+      await page.goto("/meals");
+      await other.goto("/meals");
+      await expect(other.getByRole("button", { name: "Breakfast logged" })).toBeDisabled();
+      let releaseSave!: () => void;
+      const holdSave = new Promise<void>((resolve) => { releaseSave = resolve; });
+      let staleSave!: () => void;
+      const staleSaveStarted = new Promise<void>((resolve) => { staleSave = resolve; });
+      await other.route("**/api/nutrifree/sync", async (route) => {
+        if (route.request().method() === "PUT") {
+          staleSave();
+          await holdSave;
+        }
+        await route.continue();
+      });
+
+      await other.getByRole("button", { name: "Log dinner" }).click();
+      try {
+        await staleSaveStarted;
+        await page.getByRole("button", { name: "Log lunch" }).click();
+        await expect.poll(async () => {
+          const response = await page.request.get("/api/nutrifree/sync");
+          const { state } = await response.json();
+          return state?.logs.map((log: { plannedMeal?: { slot: string } }) => log.plannedMeal?.slot);
+        }).toContain("lunch");
+      } finally {
+        releaseSave();
+      }
+      await expect(other.getByRole("button", { name: "Lunch logged" })).toBeDisabled();
+      await expect(other.getByRole("button", { name: "Dinner logged" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Dinner logged" })).toBeDisabled({ timeout: 20_000 });
     }
     await page.evaluate(() => {
       localStorage.removeItem("nutrifree-v1");

@@ -1,19 +1,20 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { accountStateOf, todayIso, useHydrated, useStore } from "@/lib/store";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { accountStateOf, todayIso, useHydrated, useStore, type AccountState } from "@/lib/store";
 import {
   AccountError, enrollEmail, restoreSession, syncRequest, updateLinkedEmail,
   type AccountUser, type CloudState,
 } from "@/lib/account-api";
 import { derive, previousMenusForDate } from "@/lib/derive";
 import { buildDraft } from "@/lib/onboarding";
+import { mergeAccount } from "@/lib/merge-account";
 import { Button, ButtonLink, Card } from "./ui";
 
 const ACCOUNT_KEY = "nutrifree-sync";
 const EMAIL_TIP = "Attach your email to back up your meal plan and progress from this browser.";
-type SyncMarker = { userId: string; revision: number; pending: boolean };
+type SyncMarker = { userId: string; revision: number; pending: boolean; baseline?: AccountState };
 type SyncStatus = "checking" | "saving" | "saved" | "offline" | "conflict" | "recovery";
 
 function readMarker(): SyncMarker | null {
@@ -26,7 +27,12 @@ function readMarker(): SyncMarker | null {
 }
 
 function writeMarker(marker: SyncMarker) {
-  localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker));
+  try {
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(marker));
+  } catch {
+    const { userId, revision, pending } = marker;
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ userId, revision, pending }));
+  }
 }
 
 type EmailSettings = {
@@ -80,7 +86,17 @@ export function AccountSync({ children }: { children: ReactNode }) {
   const flush = useRef<(() => void) | undefined>(undefined);
   const refreshSaved = useRef<(() => void) | undefined>(undefined);
 
-  async function connect(account: AccountUser, importLocal: boolean, discardLocal = false) {
+  const applySavedState = useCallback((state: AccountState | null) => {
+    suppressChanges.current = true;
+    try {
+      if (state) useStore.setState(state);
+      else useStore.getState().resetOnboarding();
+    } finally {
+      suppressChanges.current = false;
+    }
+  }, []);
+
+  const connect = useCallback(async (account: AccountUser, importLocal: boolean, discardLocal = false) => {
     connected.current = false;
     setUser(account);
     setLinkedOnDevice(true);
@@ -88,30 +104,22 @@ export function AccountSync({ children }: { children: ReactNode }) {
     if (remote.userId !== account.id) throw new Error("The signed-in account changed. Sign in again.");
     const previous = readMarker();
 
-    if (!discardLocal && previous?.userId === account.id && previous.pending && previous.revision !== remote.revision) {
-      setStatus("conflict");
-      return;
-    }
-
     const keepLocal = !discardLocal &&
       ((previous?.userId === account.id && (previous.pending || !remote.state)) ||
         (importLocal && !previous && !remote.state));
-    suppressChanges.current = true;
-    try {
-      if (!keepLocal) {
-        if (remote.state) useStore.setState(accountStateOf(remote.state));
-        else useStore.getState().resetOnboarding();
-      }
-    } finally {
-      suppressChanges.current = false;
+    const baseline = remote.state ? accountStateOf(remote.state) : undefined;
+    if (keepLocal && baseline && previous?.pending && previous.revision !== remote.revision) {
+      applySavedState(mergeAccount(previous.baseline, accountStateOf(useStore.getState()), baseline));
+    } else if (!keepLocal) {
+      applySavedState(baseline ?? null);
     }
-    marker.current = { userId: account.id, revision: remote.revision, pending: keepLocal };
+    marker.current = { userId: account.id, revision: remote.revision, pending: keepLocal, baseline };
     writeMarker(marker.current);
     pending.current = keepLocal;
     connected.current = true;
     setStatus(keepLocal ? "saving" : "saved");
     flush.current?.();
-  }
+  }, [applySavedState]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -154,7 +162,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", restore);
       document.removeEventListener("visibilitychange", restoreWhenVisible);
     };
-  }, [hydrated]);
+  }, [connect, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -162,6 +170,20 @@ export function AccountSync({ children }: { children: ReactNode }) {
     let refreshing = false;
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
+
+    async function rebase(current: SyncMarker) {
+      const remote = await syncRequest<CloudState>("/sync");
+      if (stopped || marker.current !== current) return;
+      if (remote.userId !== current.userId || !remote.state || remote.revision <= current.revision) {
+        connected.current = false;
+        setStatus("conflict");
+        return;
+      }
+      const baseline = accountStateOf(remote.state);
+      applySavedState(mergeAccount(current.baseline, accountStateOf(useStore.getState()), baseline));
+      marker.current = { userId: current.userId, revision: remote.revision, pending: true, baseline };
+      writeMarker(marker.current);
+    }
 
     async function save() {
       const current = marker.current;
@@ -183,19 +205,26 @@ export function AccountSync({ children }: { children: ReactNode }) {
           logs: state.logs.filter((log) => log.date === date),
         }).day;
         const result = await syncRequest<{ revision: number }>("/sync", "PUT", {
-          ...current,
+          userId: current.userId,
+          revision: current.revision,
           state: { ...state, currentPlan: plan ? { date, meals: plan.meals, currency: plan.currency } : null },
         });
         if (stopped || marker.current?.userId !== current.userId) return;
-        marker.current = { ...current, revision: result.revision, pending: pending.current };
+        marker.current = { ...current, revision: result.revision, pending: pending.current, baseline: state };
         writeMarker(marker.current);
         setStatus(pending.current ? "saving" : "saved");
       } catch (error) {
         if (stopped) return;
         pending.current = true;
         if (error instanceof AccountError && error.status === 409) {
-          connected.current = false;
-          setStatus("conflict");
+          try {
+            await rebase(current);
+          } catch {
+            if (stopped) return;
+            setStatus("offline");
+            timer = setTimeout(() => { void save(); }, 10_000);
+            return;
+          }
         } else if (error instanceof AccountError && error.status === 401) {
           connected.current = false;
           setUser(undefined);
@@ -223,13 +252,9 @@ export function AccountSync({ children }: { children: ReactNode }) {
           return;
         }
         if (!remote.state || remote.revision <= current.revision) return;
-        suppressChanges.current = true;
-        try {
-          useStore.setState(accountStateOf(remote.state));
-        } finally {
-          suppressChanges.current = false;
-        }
-        marker.current = { ...current, revision: remote.revision, pending: false };
+        const baseline = accountStateOf(remote.state);
+        applySavedState(baseline);
+        marker.current = { ...current, revision: remote.revision, pending: false, baseline };
         writeMarker(marker.current);
       } catch (error) {
         if (stopped || marker.current !== current || pending.current || saving) return;
@@ -262,6 +287,9 @@ export function AccountSync({ children }: { children: ReactNode }) {
       else reloadSaved();
     };
     refreshSaved.current = reloadSaved;
+    const refreshInterval = window.setInterval(() => {
+      if (document.visibilityState === "visible") reloadSaved();
+    }, 15_000);
     document.addEventListener("visibilitychange", syncWhenVisible);
     window.addEventListener("focus", reloadSaved);
     window.addEventListener("online", reloadSaved);
@@ -269,6 +297,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
     return () => {
       stopped = true;
       clearTimeout(timer);
+      window.clearInterval(refreshInterval);
       unsubscribe();
       window.removeEventListener("online", schedule);
       window.removeEventListener("online", reloadSaved);
@@ -277,7 +306,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
       refreshSaved.current = undefined;
       flush.current = undefined;
     };
-  }, [hydrated]);
+  }, [applySavedState, hydrated]);
 
   useEffect(() => { refreshSaved.current?.(); }, [path]);
 

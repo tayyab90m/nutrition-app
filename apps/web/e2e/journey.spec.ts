@@ -230,7 +230,7 @@ test("switches and releases the camera and supports continuing without it", asyn
   const track = await video.evaluateHandle((element) => ((element as HTMLVideoElement).srcObject as MediaStream).getVideoTracks()[0]);
   await page.getByRole("button", { name: "Switch to front camera" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-camera-facing", '{"exact":"user"}');
-  expect(await track.evaluate((value) => value.readyState)).toBe("ended");
+  expect(await track.evaluate((value) => value?.readyState)).toBe("ended");
   await track.dispose();
   await expect.poll(() => video.evaluate((element) =>
     ((element as HTMLVideoElement).srcObject as MediaStream | null)?.getVideoTracks()[0]?.readyState
@@ -238,7 +238,7 @@ test("switches and releases the camera and supports continuing without it", asyn
   const frontTrack = await video.evaluateHandle((element) => ((element as HTMLVideoElement).srcObject as MediaStream).getVideoTracks()[0]);
   await page.getByRole("button", { name: "Switch to rear camera" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-camera-facing", '{"ideal":"environment"}');
-  expect(await frontTrack.evaluate((value) => value.readyState)).toBe("ended");
+  expect(await frontTrack.evaluate((value) => value?.readyState)).toBe("ended");
   await frontTrack.dispose();
   await expect.poll(() => video.evaluate((element) =>
     ((element as HTMLVideoElement).srcObject as MediaStream | null)?.getVideoTracks()[0]?.readyState
@@ -246,7 +246,7 @@ test("switches and releases the camera and supports continuing without it", asyn
   const rearTrack = await video.evaluateHandle((element) => ((element as HTMLVideoElement).srcObject as MediaStream).getVideoTracks()[0]);
   await page.getByRole("button", { name: "Close camera" }).click();
   await expect(video).toHaveCount(0);
-  expect(await rearTrack.evaluate((value) => value.readyState)).toBe("ended");
+  expect(await rearTrack.evaluate((value) => value?.readyState)).toBe("ended");
   await rearTrack.dispose();
   await page.getByRole("button", { name: "Enter my measurements manually" }).click();
   await expect(page.getByLabel("Height (cm)")).toBeVisible();

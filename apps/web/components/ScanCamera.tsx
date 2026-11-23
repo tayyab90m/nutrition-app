@@ -17,6 +17,7 @@ export function ScanCamera({
   onClose: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const [facing, setFacing] = useState<"environment" | "user">("environment");
   const [instruction, setInstruction] = useState("Opening camera…");
   const [seconds, setSeconds] = useState<number>();
   const [error, setError] = useState<string>();
@@ -132,7 +133,7 @@ export function ScanCamera({
     document.addEventListener("visibilitychange", resetWhenHidden);
     void devices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: "environment" } },
+      video: { facingMode: facing === "user" ? { exact: "user" } : { ideal: "environment" } },
     }).then(async (opened) => {
       if (closed) {
         opened.getTracks().forEach((track) => track.stop());
@@ -153,11 +154,16 @@ export function ScanCamera({
       detector = loaded;
       setInstruction(WAITING_FOR_BODY);
       frameRequest = requestAnimationFrame(watch);
-    }).catch(() => {
-      if (!closed) {
-        fail(stream
-          ? "Couldn’t start live scanning. Check your connection or choose a photo."
-          : "Couldn’t open the camera. Check camera permissions or choose a photo.");
+    }).catch((cause: unknown) => {
+      if (closed) return;
+      const missingFrontCamera = facing === "user" && cause instanceof DOMException &&
+        (cause.name === "OverconstrainedError" || cause.name === "NotFoundError");
+      if (stream) {
+        fail("Couldn’t start live scanning. Check your connection or choose a photo.");
+      } else if (missingFrontCamera) {
+        fail("The front camera is unavailable. Switch back or choose a photo.");
+      } else {
+        fail("Couldn’t open the camera. Check camera permissions or choose a photo.");
       }
     });
 
@@ -167,7 +173,7 @@ export function ScanCamera({
       document.removeEventListener("visibilitychange", resetWhenHidden);
       player.srcObject = null;
     };
-  }, [onCapture]);
+  }, [facing, onCapture]);
 
   return (
     <div className="space-y-3">
@@ -202,7 +208,17 @@ export function ScanCamera({
           {instruction}{seconds !== undefined ? ` ${seconds} seconds left.` : null}
         </p>
       )}
-      <Button type="button" variant="secondary" onClick={onClose}>Close camera</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="secondary" onClick={() => {
+          setSeconds(undefined);
+          setError(undefined);
+          setInstruction("Opening camera…");
+          setFacing(facing === "environment" ? "user" : "environment");
+        }}>
+          {facing === "environment" ? "Switch to front camera" : "Switch to rear camera"}
+        </Button>
+        <Button type="button" variant="secondary" onClick={onClose}>Close camera</Button>
+      </div>
     </div>
   );
 }

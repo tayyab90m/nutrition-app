@@ -208,18 +208,46 @@ test("starts from scan measurements and completes the daily nutrition flow", asy
   expect(errors).toEqual([]);
 });
 
-test("opens and releases a camera and supports continuing without it", async ({ page, context }) => {
+test("switches and releases the camera and supports continuing without it", async ({ page, context }) => {
   await context.grantPermissions(["camera"]);
+  await page.addInitScript(() => {
+    const devices = navigator.mediaDevices;
+    const openCamera = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = (constraints) => {
+      const video = constraints?.video;
+      if (typeof video === "object") {
+        document.documentElement.dataset.cameraFacing = JSON.stringify(video.facingMode);
+      }
+      // Chromium provides one fake camera for both requests.
+      return openCamera({ ...constraints, video: true });
+    };
+  });
   await page.goto("/scan");
   await page.getByRole("button", { name: "Take photo" }).click();
   const video = page.getByLabel("Live camera preview");
   await expect(video).toBeVisible();
   await expect.poll(() => video.evaluate((element) => (element as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);
   const track = await video.evaluateHandle((element) => ((element as HTMLVideoElement).srcObject as MediaStream).getVideoTracks()[0]);
+  await page.getByRole("button", { name: "Switch to front camera" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-camera-facing", '{"exact":"user"}');
+  expect(await track.evaluate((value) => value.readyState)).toBe("ended");
+  await track.dispose();
+  await expect.poll(() => video.evaluate((element) =>
+    ((element as HTMLVideoElement).srcObject as MediaStream | null)?.getVideoTracks()[0]?.readyState
+  )).toBe("live");
+  const frontTrack = await video.evaluateHandle((element) => ((element as HTMLVideoElement).srcObject as MediaStream).getVideoTracks()[0]);
+  await page.getByRole("button", { name: "Switch to rear camera" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-camera-facing", '{"ideal":"environment"}');
+  expect(await frontTrack.evaluate((value) => value.readyState)).toBe("ended");
+  await frontTrack.dispose();
+  await expect.poll(() => video.evaluate((element) =>
+    ((element as HTMLVideoElement).srcObject as MediaStream | null)?.getVideoTracks()[0]?.readyState
+  )).toBe("live");
+  const rearTrack = await video.evaluateHandle((element) => ((element as HTMLVideoElement).srcObject as MediaStream).getVideoTracks()[0]);
   await page.getByRole("button", { name: "Close camera" }).click();
   await expect(video).toHaveCount(0);
-  expect(await track.evaluate((value) => value?.readyState)).toBe("ended");
-  await track.dispose();
+  expect(await rearTrack.evaluate((value) => value.readyState)).toBe("ended");
+  await rearTrack.dispose();
   await page.getByRole("button", { name: "Enter my measurements manually" }).click();
   await expect(page.getByLabel("Height (cm)")).toBeVisible();
   await fitsViewport(page);

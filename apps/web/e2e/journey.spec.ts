@@ -367,6 +367,15 @@ test.describe("dashboard sync", () => {
     await expect(page.getByRole("heading", { name: /Rotation Test/ })).toBeVisible();
     await expect(spinner).toHaveCount(0);
 
+    state.logs = [...state.logs, {
+      ...state.logs[0]!, id: "other-device-lunch", date: "2026-11-23", label: "Lunch from another device",
+    }];
+    revision += 1;
+    const remoteLunch = page.getByRole("button", { name: "Remove Lunch from another device" });
+    await expect(remoteLunch).toHaveCount(0);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(remoteLunch).toBeVisible();
+
     await page.getByText("Recently logged", { exact: true }).click();
     await page.getByRole("button", { name: "Log Lentils from yesterday again" }).click();
     await expect(page.getByRole("button", { name: "Remove Lentils from yesterday" })).toBeVisible();

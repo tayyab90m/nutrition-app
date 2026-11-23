@@ -141,19 +141,25 @@ export function AccountSync({ children }: { children: ReactNode }) {
         }
       }).finally(() => { restoring = false; });
     };
+    const restoreWhenVisible = () => {
+      if (document.visibilityState === "visible") restore();
+    };
     restore();
     window.addEventListener("online", restore);
     window.addEventListener("focus", restore);
+    document.addEventListener("visibilitychange", restoreWhenVisible);
     return () => {
       cancelled = true;
       window.removeEventListener("online", restore);
       window.removeEventListener("focus", restore);
+      document.removeEventListener("visibilitychange", restoreWhenVisible);
     };
   }, [hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
     let saving = false;
+    let refreshing = false;
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
 
@@ -207,7 +213,8 @@ export function AccountSync({ children }: { children: ReactNode }) {
 
     async function refreshCleanCopy() {
       const current = marker.current;
-      if (!connected.current || !current || pending.current || saving) return;
+      if (!connected.current || !current || pending.current || saving || refreshing) return;
+      refreshing = true;
       try {
         const remote = await syncRequest<CloudState>("/sync");
         if (stopped || marker.current !== current || pending.current || saving || !connected.current) return;
@@ -231,6 +238,8 @@ export function AccountSync({ children }: { children: ReactNode }) {
           setUser(undefined);
           setStatus("recovery");
         }
+      } finally {
+        refreshing = false;
       }
     }
 
@@ -247,7 +256,13 @@ export function AccountSync({ children }: { children: ReactNode }) {
       schedule();
     });
     const reloadSaved = () => { void refreshCleanCopy(); };
+    const syncWhenVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (pending.current) void save();
+      else reloadSaved();
+    };
     refreshSaved.current = reloadSaved;
+    document.addEventListener("visibilitychange", syncWhenVisible);
     window.addEventListener("focus", reloadSaved);
     window.addEventListener("online", reloadSaved);
     window.addEventListener("online", schedule);
@@ -258,6 +273,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
       window.removeEventListener("online", schedule);
       window.removeEventListener("online", reloadSaved);
       window.removeEventListener("focus", reloadSaved);
+      document.removeEventListener("visibilitychange", syncWhenVisible);
       refreshSaved.current = undefined;
       flush.current = undefined;
     };

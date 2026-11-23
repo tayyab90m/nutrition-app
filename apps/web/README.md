@@ -65,6 +65,8 @@ In Vercel, connect `tayyab90m/nutrition-app`, set the root directory to `apps/we
 
 The default public origin is `https://www.nutrifreecoach.online`. Set `NUTRIFREE_SITE_URL` to override it for a different canonical host. This origin drives the canonical links, social previews and `/sitemap.xml`. The sitemap lists the homepage and nutrition guides. Preview deployments and personal app screens ask search engines to skip indexing them. Keep the Google Search Console ownership file in `public/` and submit `sitemap.xml` for the verified property.
 
+You can attach multiple custom domains to the same Vercel project. Use the primary origin for canonical links and the sitemap. For new aliases used only as entry points, configure a permanent redirect to the primary domain in Vercel. Browser sessions and offline caches are scoped to their original host, so a user switching hosts may need to recover their plan by email.
+
 See [architecture and project instructions](../../AGENTS.md).
 
 

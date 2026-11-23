@@ -1,6 +1,7 @@
 "use client";
 
 import { AppLink } from "@/components/AppLink";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
@@ -125,24 +126,14 @@ export function TopBar() {
 
 function Logo() {
   return (
-    <span
-      aria-hidden
-      className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink"
-    >
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M12 21c0-6 2-10 7-13-1 7-3 10-7 13Z" />
-        <path d="M12 21c0-5-1.5-8-5-10.5 1 5.5 2.5 8 5 10.5Z" />
-      </svg>
-    </span>
+    <Image
+      src="/icon-192.png"
+      alt=""
+      width={32}
+      height={32}
+      unoptimized
+      className="size-8 shrink-0"
+    />
   );
 }
 

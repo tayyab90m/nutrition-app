@@ -4,17 +4,31 @@ import { HOME_DESCRIPTION, HOME_TITLE, publicPageMetadata, siteUrl } from "@/lib
 export const metadata = publicPageMetadata("/", HOME_TITLE, HOME_DESCRIPTION);
 
 export default function CoachPage() {
-  const website = {
+  const homepage = new URL("/", siteUrl).href;
+  const organizationId = new URL("#organization", homepage).href;
+  const structuredData = {
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "NutriFree",
-    url: new URL("/", siteUrl).href,
+    "@graph": [
+      {
+        "@type": "WebSite",
+        name: "NutriFree",
+        url: homepage,
+        publisher: { "@id": organizationId },
+      },
+      {
+        "@type": "Organization",
+        "@id": organizationId,
+        name: "NutriFree",
+        url: homepage,
+        logo: new URL("/icon-512.png", siteUrl).href,
+      },
+    ],
   };
 
   return (
     <>
       <script type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, "\\u003c") }} />
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <CoachHome />
     </>
   );

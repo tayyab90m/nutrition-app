@@ -17,6 +17,7 @@ import { Button, ButtonLink, Card } from "./ui";
 const LINKED_KEY = "nutrifree-device-linked";
 const LEGACY_STATE_KEY = "nutrifree-v1";
 const LEGACY_SYNC_KEY = "nutrifree-sync";
+const SYNC_READ_INTERVAL_MS = 30 * 60 * 1000;
 const EMAIL_TIP = "Attach your email to back up your meal plan and progress from this browser.";
 type SyncMarker = { userId: string; revision: number; pending: boolean; baseline?: AccountState };
 type SyncStatus = "checking" | "saving" | "saved" | "offline" | "conflict" | "recovery";
@@ -103,6 +104,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
   const flush = useRef<(() => void) | undefined>(undefined);
   const refreshSaved = useRef<(() => void) | undefined>(undefined);
   const restoreSaved = useRef<(() => void) | undefined>(undefined);
+  const scheduleRead = useRef<(() => void) | undefined>(undefined);
 
   useEffect(() => {
     if (useStore.getState().hydrated) return;
@@ -173,6 +175,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
     marker.current = { userId: account.id, revision: remote.revision, pending: keepLocal, baseline };
     pending.current = keepLocal;
     connected.current = true;
+    scheduleRead.current?.();
     setStatus(keepLocal ? "saving" : "saved");
     flush.current?.();
   }, [applySavedState]);
@@ -181,8 +184,11 @@ export function AccountSync({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     let cancelled = false;
     let restoring = false;
+    let retryTimer: ReturnType<typeof setTimeout>;
+    let retries = 0;
     const restore = () => {
-      if (connected.current || restoring) return;
+      if (connected.current || restoring || !navigator.onLine) return;
+      clearTimeout(retryTimer);
       restoring = true;
       void restoreSession().then(async (account) => {
         if (cancelled) return;
@@ -192,6 +198,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
           return;
         }
         await connect(account, false);
+        retries = 0;
       }).catch((error: unknown) => {
         if (cancelled) return;
         if (error instanceof AccountError && error.status === 401) {
@@ -199,6 +206,12 @@ export function AccountSync({ children }: { children: ReactNode }) {
           setStatus("recovery");
         } else {
           setStatus("offline");
+          if (retries < 2 && (error instanceof AccountError
+            ? error.status === 429 || error.status >= 500
+            : error instanceof TypeError || error instanceof DOMException)) {
+            retries += 1;
+            retryTimer = setTimeout(restore, 10_000 * retries);
+          }
         }
       }).finally(() => { restoring = false; });
     };
@@ -212,6 +225,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", restoreWhenVisible);
     return () => {
       cancelled = true;
+      clearTimeout(retryTimer);
       restoreSaved.current = undefined;
       window.removeEventListener("online", restore);
       window.removeEventListener("focus", restore);
@@ -224,6 +238,8 @@ export function AccountSync({ children }: { children: ReactNode }) {
     let saving = false;
     let refreshing = false;
     let timer: ReturnType<typeof setTimeout>;
+    let readTimer: ReturnType<typeof setTimeout>;
+    let nextReadAt = 0;
     let stopped = false;
 
     async function rebase(current: SyncMarker) {
@@ -296,6 +312,7 @@ export function AccountSync({ children }: { children: ReactNode }) {
     async function refreshCleanCopy() {
       const current = marker.current;
       if (!connected.current || !current || pending.current || saving || refreshing) return;
+      planNextRead();
       refreshing = true;
       try {
         const remote = await syncRequest<CloudState>("/sync");
@@ -335,6 +352,20 @@ export function AccountSync({ children }: { children: ReactNode }) {
       schedule();
     });
     const reloadSaved = () => { void refreshCleanCopy(); };
+    function planNextRead() {
+      clearTimeout(readTimer);
+      nextReadAt = Date.now() + SYNC_READ_INTERVAL_MS;
+      readTimer = setTimeout(syncWhenDue, SYNC_READ_INTERVAL_MS);
+    }
+    function syncWhenDue() {
+      if (document.visibilityState !== "visible" || !navigator.onLine || Date.now() < nextReadAt) return;
+      if (pending.current || saving) {
+        clearTimeout(readTimer);
+        readTimer = setTimeout(syncWhenDue, 10_000);
+        return;
+      }
+      reloadSaved();
+    }
     const protectPendingChanges = (event: BeforeUnloadEvent) => {
       if (!pending.current && !saving) return;
       if (!marker.current) return;
@@ -344,33 +375,30 @@ export function AccountSync({ children }: { children: ReactNode }) {
     const syncWhenVisible = () => {
       if (document.visibilityState !== "visible") return;
       if (pending.current) void save();
-      else reloadSaved();
+      else syncWhenDue();
     };
     refreshSaved.current = reloadSaved;
-    const refreshInterval = window.setInterval(() => {
-      if (document.visibilityState === "visible") reloadSaved();
-    }, 15_000);
+    scheduleRead.current = planNextRead;
     document.addEventListener("visibilitychange", syncWhenVisible);
-    window.addEventListener("focus", reloadSaved);
-    window.addEventListener("online", reloadSaved);
+    window.addEventListener("focus", syncWhenDue);
+    window.addEventListener("online", syncWhenDue);
     window.addEventListener("online", schedule);
     window.addEventListener("beforeunload", protectPendingChanges);
     return () => {
       stopped = true;
       clearTimeout(timer);
-      window.clearInterval(refreshInterval);
+      clearTimeout(readTimer);
       unsubscribe();
       window.removeEventListener("online", schedule);
-      window.removeEventListener("online", reloadSaved);
-      window.removeEventListener("focus", reloadSaved);
+      window.removeEventListener("online", syncWhenDue);
+      window.removeEventListener("focus", syncWhenDue);
       window.removeEventListener("beforeunload", protectPendingChanges);
       document.removeEventListener("visibilitychange", syncWhenVisible);
       refreshSaved.current = undefined;
+      scheduleRead.current = undefined;
       flush.current = undefined;
     };
   }, [applySavedState, hydrated]);
-
-  useEffect(() => { refreshSaved.current?.(); }, [path]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

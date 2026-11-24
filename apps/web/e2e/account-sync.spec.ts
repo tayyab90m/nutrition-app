@@ -48,6 +48,12 @@ test("syncs progress and offers email recovery on a new browser", async ({ page,
     return [state?.logs[0]?.plannedMeal?.snapshot?.recipe?.name, state?.weighIns[0]?.weightKg, state?.currentPlan?.meals?.length];
   }).toEqual([dish, 78.2, 4]);
 
+  await page.context().clearCookies({ name: "nf_at" });
+  const renewed = page.waitForResponse((response) => response.url().endsWith("/api/nutrifree/auth/refresh"));
+  await page.reload();
+  expect((await renewed).ok()).toBe(true);
+  await expect(page.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
+
   const second = await browser.newContext({ baseURL });
   try {
     const other = await second.newPage();
@@ -104,7 +110,13 @@ test("syncs progress and offers email recovery on a new browser", async ({ page,
       }
       await expect(other.getByRole("button", { name: "Lunch logged" })).toBeDisabled();
       await expect(other.getByRole("button", { name: "Dinner logged" })).toBeDisabled();
-      await expect(page.getByRole("button", { name: "Dinner logged" })).toBeDisabled({ timeout: 20_000 });
+      await expect.poll(async () => {
+        const response = await page.request.get("/api/nutrifree/sync");
+        return (await response.json()).state?.logs.some((log: { plannedMeal?: { slot: string } }) =>
+          log.plannedMeal?.slot === "dinner");
+      }).toBe(true);
+      await page.reload();
+      await expect(page.getByRole("button", { name: "Dinner logged" })).toBeDisabled();
 
       await other.goto("/");
       await page.goto("/me");
@@ -126,7 +138,7 @@ test("syncs progress and offers email recovery on a new browser", async ({ page,
         const response = await page.request.get("/api/nutrifree/sync");
         return (await response.json()).state?.answers.name;
       }).toBe("Updated Sync Test");
-      await other.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await other.reload();
       await expect(other.getByRole("heading", { name: /Updated Sync Test/ })).toBeVisible();
       await page.goto("/");
       const calorieRing = /kilocalories eaten/;

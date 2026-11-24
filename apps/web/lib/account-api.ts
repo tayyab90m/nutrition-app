@@ -22,7 +22,7 @@ export class AccountError extends Error {
 let csrfToken: string | undefined;
 let refresh: Promise<AccountUser> | undefined;
 
-async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+async function request<T>(path: string, method = "GET", body?: unknown, retryCsrf = true): Promise<T> {
   if (method !== "GET" && !csrfToken) {
     csrfToken = (await request<{ csrfToken: string }>("/auth/csrf")).csrfToken;
   }
@@ -38,7 +38,13 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const result = await response.json().catch(() => null);
-  if (!response.ok) throw new AccountError(response.status, result?.error?.message ?? "The server is temporarily unavailable.");
+  const message = result?.error?.message;
+  if (retryCsrf && method !== "GET" && response.status === 403 &&
+    (message === "Missing csrf secret" || message === "Invalid csrf token")) {
+    csrfToken = undefined;
+    return request<T>(path, method, body, false);
+  }
+  if (!response.ok) throw new AccountError(response.status, message ?? "The server is temporarily unavailable.");
   if (result?.csrfToken) csrfToken = result.csrfToken;
   return result as T;
 }

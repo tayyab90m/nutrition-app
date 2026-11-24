@@ -338,16 +338,22 @@ test.describe("dashboard sync", () => {
   test("requires reconnection instead of displaying cached account data", async ({ page }) => {
     const user = { id: "cached-user", kind: "guest", email: "linked@nutrifree.test" };
     let network: "down" | "expired" | "recoverable" = "down";
+    let csrfRequests = 0;
+    await page.clock.install();
     await page.addInitScript((userId) => {
       localStorage.setItem("nutrifree-sync", JSON.stringify({ userId, revision: 1, pending: false }));
     }, user.id);
     await page.route("**/api/nutrifree/auth/me", (route) => route.fulfill({
       status: network === "down" ? 503 : 401,
     }));
-    await page.route("**/api/nutrifree/auth/csrf", (route) => route.fulfill({ json: { csrfToken: "fresh-token" } }));
+    await page.route("**/api/nutrifree/auth/csrf", (route) =>
+      route.fulfill({ json: { csrfToken: `token-${++csrfRequests}` } }));
     await page.route("**/api/nutrifree/auth/refresh", (route) => {
       if (network !== "recoverable") return route.fulfill({ status: 401 });
-      expect(route.request().headers()["x-csrf-token"]).toBe("fresh-token");
+      expect(route.request().headers()["x-csrf-token"]).toBe(`token-${csrfRequests}`);
+      if (csrfRequests === 3) {
+        return route.fulfill({ status: 403, json: { error: { message: "Invalid csrf token" } } });
+      }
       return route.fulfill({ json: { user } });
     });
     await page.route("**/api/nutrifree/sync", (route) => route.fulfill({
@@ -366,7 +372,7 @@ test.describe("dashboard sync", () => {
     await expect(page.getByRole("button", { name: "Save email" })).toHaveCount(0);
 
     network = "expired";
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.clock.fastForward(10_100);
     await expect(page.getByRole("link", { name: "Reconnect saved plan" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save email" })).toHaveCount(0);
     await page.goto("/");
@@ -378,6 +384,7 @@ test.describe("dashboard sync", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue(user.email);
     await expect(page.getByText("Your meal plan and progress are synced to this email.")).toBeVisible();
+    expect(csrfRequests).toBe(4);
 
     const scan = page.getByRole("link", { name: "Open body scan" });
     await expect(scan).toHaveCSS("border-top-width", "2px");
@@ -409,7 +416,7 @@ test.describe("dashboard sync", () => {
     const syncStarted = page.waitForRequest((request) => request.method() === "GET" &&
       request.url().endsWith("/api/nutrifree/sync"));
 
-    await page.clock.setFixedTime(new Date("2026-11-23T12:00:00Z"));
+    await page.clock.install({ time: new Date("2026-11-23T12:00:00Z") });
     await page.route("**/api/nutrifree/auth/me", (route) => route.fulfill({ json: { user, csrfToken: "test-token" } }));
     await page.route("**/api/nutrifree/sync", async (route) => {
       if (route.request().method() === "GET") {
@@ -437,7 +444,10 @@ test.describe("dashboard sync", () => {
     revision += 1;
     const remoteLunch = page.getByRole("button", { name: "Remove Lunch from another device" });
     await expect(remoteLunch).toHaveCount(0);
+    await page.clock.fastForward(60_000);
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(remoteLunch).toHaveCount(0);
+    await page.clock.fastForward(29 * 60 * 1000);
     await expect(remoteLunch).toBeVisible();
 
     await page.getByText("Recently logged", { exact: true }).click();

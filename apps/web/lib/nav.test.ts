@@ -17,8 +17,10 @@ it.each([
 
   for (const Nav of [BottomNav, SideNav]) {
     const html = renderToStaticMarkup(createElement(Nav));
-    const activeLinks = [...html.matchAll(/<a aria-current="page"[^>]* href="([^"]+)"/g)];
-    expect(activeLinks.map((link) => link[1])).toEqual([activeHref]);
+    const activeHrefs = (html.match(/<a\b[^>]*>/g) ?? [])
+      .filter((tag) => /\saria-current="page"/.test(tag))
+      .map((tag) => tag.match(/\shref="([^"]+)"/)?.[1]);
+    expect(activeHrefs).toEqual([activeHref]);
     expect(html).toContain(`translate${Nav === BottomNav ? "X" : "Y"}(${offset}%)`);
   }
 });

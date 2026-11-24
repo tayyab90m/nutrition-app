@@ -18,7 +18,7 @@ export function CoachHome() {
         <p className="max-w-lg text-ink-soft">
           Build a meal plan for your goals and grocery budget, with portions, meal costs, and a daily macro breakdown.
         </p>
-        <AppLink href="/learn" className="inline-block font-semibold text-brand">Browse nutrition guides</AppLink>
+        <AppLink href="/learn" documentNavigation className="inline-block font-semibold text-brand">Browse nutrition guides</AppLink>
         <LoadingScreen />
       </section>
     );

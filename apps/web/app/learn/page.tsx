@@ -2,6 +2,7 @@ import { GUIDES, MEDICAL_DISCLAIMER, type Goal } from "@nutrifree/engine";
 import { AppLink } from "@/components/AppLink";
 import { Card } from "@/components/ui";
 import { publicPageMetadata } from "@/lib/seo";
+import { groceryBudgetGuide } from "@/lib/grocery-budget-guide";
 
 export const metadata = publicPageMetadata(
   "/learn",
@@ -17,11 +18,19 @@ export default function LearnPage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Nutrition guides</h1>
         <p className="text-sm text-ink-soft">
-          Practical advice on food, training and progress. Pick the goal that fits you.
+          Practical advice on meal planning, grocery budgets, training, and progress.
         </p>
       </header>
 
       <ul className="grid gap-3 sm:grid-cols-2">
+        <li className="sm:col-span-2">
+          <AppLink href={groceryBudgetGuide.path} className="block">
+            <Card className="border-brand-border bg-brand-soft transition hover:border-brand">
+              <h2 className="font-semibold">{groceryBudgetGuide.title}</h2>
+              <p className="mt-1 text-sm leading-relaxed text-ink-soft">{groceryBudgetGuide.description}</p>
+            </Card>
+          </AppLink>
+        </li>
         {ORDER.map((goal) => {
           const guide = GUIDES[goal];
           return (

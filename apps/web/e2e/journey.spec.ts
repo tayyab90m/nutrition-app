@@ -4,6 +4,21 @@ function navigation(page: Page) {
   return page.getByRole("navigation", { name: "Main navigation" }).filter({ visible: true });
 }
 
+test("opens public guides from navigation and the budget guide leads into the planner", async ({ page }) => {
+  await page.goto("/");
+  const guideDocument = page.waitForRequest((request) =>
+    request.isNavigationRequest() && new URL(request.url()).pathname === "/learn");
+  await navigation(page).getByRole("link", { name: "Guides" }).click();
+  await guideDocument;
+  await expect(page).toHaveURL(/\/learn$/);
+  await expect(page.getByRole("heading", { name: "Nutrition guides" })).toBeVisible();
+  await page.getByRole("link", { name: /How to plan meals on a grocery budget/ }).click();
+  await expect(page).toHaveURL(/\/learn\/grocery-budget$/);
+  await expect(page.getByRole("heading", { name: "How to plan meals on a grocery budget" })).toBeVisible();
+  await page.getByRole("link", { name: "Open the free meal planner" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 async function fitsViewport(page: Page) {
   await expect.poll(() => page.evaluate(() => {
     const { clientWidth, scrollWidth } = document.documentElement;

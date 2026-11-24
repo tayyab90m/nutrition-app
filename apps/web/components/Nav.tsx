@@ -43,6 +43,7 @@ export function BottomNav() {
             <li key={href} className="relative min-w-0">
               <AppLink
                 href={href}
+                {...(href === "/learn" ? { documentNavigation: true } as const : {})}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs outline-offset-[-3px] focus-visible:outline-2 motion-safe:transition-colors ${
                   active
@@ -89,6 +90,7 @@ export function SideNav() {
               <li key={href} className="relative py-0.5">
                 <AppLink
                   href={href}
+                  {...(href === "/learn" ? { documentNavigation: true } as const : {})}
                   aria-current={active ? "page" : undefined}
                   className={`flex h-full min-h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] outline-offset-[-3px] focus-visible:outline-2 motion-safe:transition-colors ${
                     active

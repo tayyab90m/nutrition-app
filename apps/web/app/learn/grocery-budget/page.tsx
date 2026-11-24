@@ -39,6 +39,12 @@ export default function GroceryBudgetGuidePage() {
       </Card>
 
       <Card className="space-y-3 text-sm leading-relaxed">
+        <h2 className="text-lg font-semibold">Make a weekly grocery list on a budget</h2>
+        <p>List the meals you’ll actually cook, including days when you’ll eat leftovers. Add up the ingredients across those meals and cross off what’s already at home. Group the rest by produce, pantry, fridge, and freezer so you can check them off at the store.</p>
+        <p>If your list costs more than you planned, swap the priciest ingredient for something that works in the same dish. For example, use frozen vegetables in fried rice if they cost less where you shop and you can use the rest later.</p>
+      </Card>
+
+      <Card className="space-y-3 text-sm leading-relaxed">
         <h2 className="text-lg font-semibold">Compare meal costs in NutriFree</h2>
         <ol className="list-decimal space-y-2 pl-5">
           <li>Open the planner and finish setup, or open your saved plan.</li>

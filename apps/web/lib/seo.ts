@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
-export const HOME_TITLE = "Free Meal Planner and Nutrition Coach";
+export const HOME_TITLE = "Free Meal Planner for Your Grocery Budget";
 export const HOME_DESCRIPTION =
-  "Build a free meal plan around your goals and grocery budget. Compare meal costs, see portions and macros, and track your meals and progress.";
+  "Plan meals on a budget with NutriFree. Compare estimated recipe costs, get a grocery checklist, and track your calories, macros, and meals.";
 
 const configuredUrl = process.env.NUTRIFREE_SITE_URL ?? "https://www.nutrifreecoach.online";
 export const siteUrl = new URL(configuredUrl);

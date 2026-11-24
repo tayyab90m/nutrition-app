@@ -1,5 +1,7 @@
 "use client";
 
+import { PlannerOverview } from "./PlannerOverview";
+
 import { useEffect, useRef } from "react";
 import { askedSteps, nextStep, STEPS, type AnswerValue } from "@/lib/onboarding";
 import { useStore } from "@/lib/store";
@@ -38,11 +40,7 @@ export function Onboarding() {
       <h1 className="font-display text-2xl font-semibold tracking-tight">
         {asked.length === 0 ? "Free meal planner and nutrition coach" : "Set up your meal plan"}
       </h1>
-      {asked.length === 0 ? (
-        <p className="max-w-lg text-ink-soft">
-          Build a meal plan for your goals and grocery budget, with portions, meal costs, and a daily macro breakdown.
-        </p>
-      ) : null}
+      {asked.length === 0 ? <PlannerOverview /> : null}
       {asked.length === 0 && !user && !linkedOnDevice ? (
         <ButtonLink href="/recover" variant="secondary" compact>I already have a plan</ButtonLink>
       ) : null}

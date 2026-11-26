@@ -122,7 +122,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
     if (!token) {
       throw new UnauthorizedError("No refresh token provided", "no-refresh-token");
     }
-    const tokens = await auth.sessions.rotate(token, request);
+    const tokens = await auth.sessions.rotate(token, request, body.renewalId);
     const user = await auth.me(tokens.userId);
     return deliver(reply, { user, tokens }, body.tokenDelivery);
   });

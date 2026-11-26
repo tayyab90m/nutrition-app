@@ -21,6 +21,29 @@ export class AccountError extends Error {
 
 let csrfToken: string | undefined;
 let refresh: Promise<AccountUser> | undefined;
+let pendingRenewal: string | undefined;
+const RENEWAL_KEY = "nutrifree-pending-renewal";
+
+function renewalId() {
+  try {
+    const shared = localStorage.getItem(RENEWAL_KEY);
+    if (shared) return shared;
+    pendingRenewal ??= crypto.randomUUID();
+    localStorage.setItem(RENEWAL_KEY, pendingRenewal);
+  } catch {
+    pendingRenewal ??= crypto.randomUUID();
+  }
+  return pendingRenewal;
+}
+
+function clearRenewal() {
+  pendingRenewal = undefined;
+  try {
+    localStorage.removeItem(RENEWAL_KEY);
+  } catch {
+    // Storage may be unavailable in a private browsing context.
+  }
+}
 
 async function request<T>(path: string, method = "GET", body?: unknown, retryCsrf = true): Promise<T> {
   if (method !== "GET" && !csrfToken) {
@@ -54,14 +77,26 @@ function refreshSession() {
     const renew = async () => {
       // Another tab may have renewed the shared cookies while we waited.
       try {
-        return (await request<{ user: AccountUser }>("/auth/me")).user;
+        const { user } = await request<{ user: AccountUser }>("/auth/me");
+        if (!user) throw new AccountError(502, "The account service returned an incomplete response.");
+        clearRenewal();
+        return user;
       } catch (error) {
         if (!(error instanceof AccountError) || error.status !== 401) throw error;
       }
       // The cookie may have changed since another tab obtained our cached token.
       // Get a token for the current cookie before attempting refresh.
       csrfToken = undefined;
-      return (await request<{ user: AccountUser }>("/auth/refresh", "POST", {})).user;
+      const body = { renewalId: renewalId() };
+      try {
+        const { user } = await request<{ user: AccountUser }>("/auth/refresh", "POST", body);
+        if (!user) throw new AccountError(502, "The session renewal response was incomplete.");
+        clearRenewal();
+        return user;
+      } catch (error) {
+        if (error instanceof AccountError && error.status === 401) clearRenewal();
+        throw error;
+      }
     };
     return navigator.locks ? navigator.locks.request("nutrifree-auth-refresh", renew) : renew();
   })().finally(() => { refresh = undefined; });

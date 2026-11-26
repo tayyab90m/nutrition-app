@@ -46,6 +46,7 @@ export type UpgradeBody = z.infer<typeof upgradeBodySchema>;
 /** The refresh token normally arrives as a cookie; the body is for the rest. */
 export const refreshBodySchema = z.object({
   refreshToken: z.string().min(1).optional(),
+  renewalId: z.string().uuid().optional(),
   tokenDelivery,
 });
 export type RefreshBody = z.infer<typeof refreshBodySchema>;

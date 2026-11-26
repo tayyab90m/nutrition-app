@@ -1,7 +1,9 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app";
+import { hashToken } from "../src/utils/hash";
 import { login, registerUser } from "./helpers";
 
 describe("refresh token rotation and reuse detection", () => {
@@ -16,11 +18,11 @@ describe("refresh token rotation and reuse detection", () => {
     await app.close();
   });
 
-  async function refresh(token: string) {
+  async function refresh(token: string, renewalId?: string) {
     return app.inject({
       method: "POST",
       url: "/v1/auth/refresh",
-      payload: { refreshToken: token, tokenDelivery: "body" },
+      payload: { refreshToken: token, tokenDelivery: "body", renewalId },
     });
   }
 
@@ -38,12 +40,12 @@ describe("refresh token rotation and reuse detection", () => {
   it("rejects a rotated token and revokes the whole session family", async () => {
     const user = await registerUser(app);
 
-    const first = await refresh(user.refreshToken);
+    const first = await refresh(user.refreshToken, randomUUID());
     assert.equal(first.statusCode, 200);
     const rotated = first.json().refreshToken as string;
 
     // The replay: the original token, already exchanged.
-    const replay = await refresh(user.refreshToken);
+    const replay = await refresh(user.refreshToken, randomUUID());
     assert.equal(replay.statusCode, 401);
     assert.equal(replay.json().error.code, "refresh-token-reused");
 
@@ -57,6 +59,39 @@ describe("refresh token rotation and reuse detection", () => {
     });
     assert.notEqual(session.revokedAt, null);
     assert.equal(session.revokedReason, "reuse-detected");
+  });
+
+  it("returns the same successor for a lost response and concurrent retries", async () => {
+    const user = await registerUser(app);
+    const renewalId = randomUUID();
+    const [first, concurrent] = await Promise.all([
+      refresh(user.refreshToken, renewalId),
+      refresh(user.refreshToken, renewalId),
+    ]);
+    assert.equal(first.statusCode, 200);
+    assert.equal(concurrent.statusCode, 200);
+    const retry = await refresh(user.refreshToken, renewalId);
+    assert.equal(retry.statusCode, 200);
+    assert.equal(retry.json().refreshToken, first.json().refreshToken);
+    assert.equal(concurrent.json().refreshToken, first.json().refreshToken);
+    assert.equal(await app.prisma.refreshToken.count({ where: { sessionId: user.sessionId } }), 2);
+    const next = await refresh(retry.json().refreshToken, randomUUID());
+    assert.equal(next.statusCode, 200);
+    assert.equal((await refresh(user.refreshToken, renewalId)).statusCode, 401);
+    assert.equal((await refresh(next.json().refreshToken, randomUUID())).statusCode, 200);
+  });
+
+  it("rejects the same renewal key after the retry window", async () => {
+    const user = await registerUser(app);
+    const renewalId = randomUUID();
+    assert.equal((await refresh(user.refreshToken, renewalId)).statusCode, 200);
+    await app.prisma.refreshToken.update({
+      where: { tokenHash: hashToken(user.refreshToken) },
+      data: { rotatedAt: new Date(Date.now() - 6 * 60 * 1000) },
+    });
+    const late = await refresh(user.refreshToken, renewalId);
+    assert.equal(late.statusCode, 401);
+    assert.equal(late.json().error.code, "refresh-token-reused");
   });
 
   it("keeps a replay on one device from touching the other", async () => {

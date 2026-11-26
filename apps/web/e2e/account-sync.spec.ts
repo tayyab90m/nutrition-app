@@ -5,7 +5,7 @@ import { expect, test, type Route } from "@playwright/test";
 test.skip(!process.env.NUTRIFREE_TEST_SYNC, "Requires the local API and test database");
 test.use({ serviceWorkers: "block" });
 
-test("syncs progress and offers email recovery on a new browser", async ({ page, browser, baseURL }) => {
+test("syncs progress and offers email recovery on a new browser", async ({ page, browser, baseURL, playwright }) => {
   const email = `sync-${crypto.randomUUID()}@nutrifree.test`;
   await page.goto("/");
   await page.getByRole("textbox", { name: "Your name" }).fill("Sync Test");
@@ -49,10 +49,55 @@ test("syncs progress and offers email recovery on a new browser", async ({ page,
   }).toEqual([dish, 78.2, 4]);
 
   await page.context().clearCookies({ name: "nf_at" });
-  const renewed = page.waitForResponse((response) => response.url().endsWith("/api/nutrifree/auth/refresh"));
-  await page.reload();
+  const lostResponse = await playwright.request.newContext({ baseURL });
+  let renewalId: string | undefined;
+  try {
+    await page.route("**/api/nutrifree/auth/refresh", async (route) => {
+      const original = route.request();
+      renewalId = original.postDataJSON().renewalId;
+      const response = await lostResponse.post(original.url(), {
+        headers: await original.allHeaders(),
+        data: original.postDataJSON(),
+      });
+      expect(response.ok()).toBe(true);
+      await route.fulfill({ status: 503 });
+    }, { times: 1 });
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "NutriFree needs a connection" })).toBeVisible();
+  } finally {
+    await lostResponse.dispose();
+  }
+
+  const sibling = await page.context().newPage();
+  let siblingRenewals = 0;
+  await sibling.route("**/api/nutrifree/auth/refresh", (route) => {
+    siblingRenewals += 1;
+    expect(renewalId).toBeTruthy();
+    expect(route.request().postDataJSON().renewalId).toBe(renewalId);
+    return route.continue();
+  });
+  const renewed = sibling.waitForResponse((response) => response.url().endsWith("/api/nutrifree/auth/refresh"));
+  await sibling.goto("/progress");
   expect((await renewed).ok()).toBe(true);
-  await expect(page.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
+  await expect(sibling.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
+  expect(siblingRenewals).toBe(1);
+  await sibling.unroute("**/api/nutrifree/auth/refresh");
+
+  await page.context().clearCookies({ name: "nf_at" });
+  const refreshRequests: string[] = [];
+  const recordRenewal = (request: import("@playwright/test").Request) => {
+    if (request.url().endsWith("/api/nutrifree/auth/refresh")) refreshRequests.push(request.url());
+  };
+  page.context().on("request", recordRenewal);
+  try {
+    await Promise.all([page.reload(), sibling.reload()]);
+    await expect(page.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
+    await expect(sibling.getByRole("spinbutton", { name: "Today's weight (kg)" })).toHaveValue("78.2");
+    expect(refreshRequests).toHaveLength(1);
+  } finally {
+    page.context().off("request", recordRenewal);
+  }
+  await sibling.close();
 
   const second = await browser.newContext({ baseURL });
   try {

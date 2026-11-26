@@ -22,13 +22,17 @@ export interface RefreshTokenPayload {
  * never be replayed as a refresh token (and `env.ts` refuses to boot if the
  * two secrets match).
  */
-export function signRefreshToken(input: Omit<RefreshTokenPayload, "jti">): {
+export function signRefreshToken(
+  input: Omit<RefreshTokenPayload, "jti">,
+  jti: string = randomUUID(),
+  issuedAt?: Date,
+): {
   token: string;
   jti: string;
   expiresAt: Date;
 } {
-  const jti = randomUUID();
-  const token = jwt.sign({ ...input, jti }, env.JWT_REFRESH_SECRET, {
+  const iat = issuedAt ? Math.floor(issuedAt.getTime() / 1000) : undefined;
+  const token = jwt.sign({ ...input, jti, ...(iat === undefined ? {} : { iat }) }, env.JWT_REFRESH_SECRET, {
     expiresIn: env.REFRESH_TOKEN_TTL as jwt.SignOptions["expiresIn"],
   });
   const decoded = jwt.decode(token) as { exp?: number } | null;

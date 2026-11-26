@@ -154,6 +154,8 @@ model RefreshToken {
   createdAt DateTime  @default(now())
   expiresAt DateTime
   rotatedAt DateTime?
+  /// Hash of the one renewal attempt allowed to retry this rotation.
+  renewalHash String?
 
   session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
